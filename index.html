@@ -278,7 +278,7 @@ async function submitEnroll(e,cid){
   if(current&&profile?.role!=='Apprenant')throw new Error('Utilisez votre adresse personnelle pour l’espace apprenant, distincte de votre compte professionnel.');
   if(!current){
    if(!password||password.length<6)throw new Error('Choisissez un mot de passe de 6 caractères minimum.');
-   const signup=await sb.auth.signUp({email,password,options:{data:{full_name:name,role:'Apprenant',phone},emailRedirectTo:window.location.origin}});
+   const signup=await sb.auth.signUp({email,password,options:{data:{full_name:name,role:'Apprenant',phone},emailRedirectTo:'https://formakect.vercel.app/'}});
    if(signup.error)throw signup.error;if(!signup.data.user)throw new Error('Création du compte apprenant impossible.');
    if(signup.data.session){learnerId=signup.data.user.id;await loadProfile();}
   }
