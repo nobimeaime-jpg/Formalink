@@ -360,9 +360,18 @@ async function createCertificatePdf({id,name,course,number,background,design,tea
  }
  if(Array.isArray(sponsorLogos)&&sponsorLogos.length){let sx=55;for(const partner of sponsorLogos.slice(0,6)){try{const response=await fetch(partner.url);if(!response.ok)continue;const imageBytes=await response.arrayBuffer(),mime=response.headers.get('content-type')||'';const logo=mime.includes('png')||/\.png(?:$|\?)/i.test(partner.url)?await pdf.embedPng(imageBytes):await pdf.embedJpg(imageBytes);const fit=logo.scaleToFit(76,42);page.drawImage(logo,{x:sx,y:h-112,width:fit.width,height:fit.height});sx+=92;}catch(err){console.warn('Logo partenaire non intégré :',err);}}}
  page.drawText('N° '+number,{x:55,y:38,size:10,font:normal,color:main});
- if(signatureUrl){try{const sr=await fetch(signatureUrl);if(sr.ok){const sbuf=await sr.arrayBuffer(),st=sr.headers.get('content-type')||'';const sig=st.includes('png')?await pdf.embedPng(sbuf):await pdf.embedJpg(sbuf);const fit=sig.scaleToFit(150,48);page.drawImage(sig,{x:w-270,y:125,width:fit.width,height:fit.height});}}catch(err){console.warn('Signature non intégrée au PDF :',err);}}
- const bytes=await pdf.save(),path=current.id+'/certificats/'+id+'.pdf';
- const upload=await sb.storage.from('formalink-media').upload(path,bytes,{upsert:true,contentType:'application/pdf'});if(upload.error)throw upload.error;
+ if(signatureUrl){
+  const sr=await fetch(signatureUrl,{cache:'no-store'});if(!sr.ok)throw new Error('La signature enregistrée est inaccessible. Vérifiez le fichier dans Mon profil.');
+  const sbuf=await sr.arrayBuffer(),st=(sr.headers.get('content-type')||'').toLowerCase();
+  let sig;try{sig=st.includes('png')||/\.png(?:$|[?#])/i.test(signatureUrl)?await pdf.embedPng(sbuf):await pdf.embedJpg(sbuf);}catch(err){throw new Error('La signature est illisible ou son format n’est pas PNG/JPG. Importez-la à nouveau.');}
+  const fit=sig.scaleToFit(150,48);page.drawImage(sig,{x:w-270,y:125,width:fit.width,height:fit.height});
+ }
+ const bytes=await pdf.save();
+ // Chaque génération utilise un nouvel objet : aucune ancienne version ne peut être servie depuis le cache.
+ const generation=Date.now().toString(36)+'-'+crypto.randomUUID().slice(0,8);
+ const path=current.id+'/certificats/'+id+'-'+generation+'.pdf';
+ const upload=await sb.storage.from('formalink-media').upload(path,bytes,{upsert:false,contentType:'application/pdf',cacheControl:'0'});
+ if(upload.error)throw upload.error;
  return sb.storage.from('formalink-media').getPublicUrl(path).data.publicUrl;
 }
 async function downloadCertificatePdf(id){
