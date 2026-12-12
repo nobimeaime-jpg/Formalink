@@ -409,5 +409,14 @@ async function reviewEnroll(enrollId,status){
  if(!confirm('Confirmer le statut « '+status+' » ? Vérifiez le dépôt dans votre compte Mobile Money avant de valider.'))return;
  const {error}=await sb.from('enrollments').update({status,reviewed_at:new Date().toISOString()}).eq('id',enrollId);if(error){notice(error.message);return;}await renderDashboard();
 }
-sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!current)profile=null;syncNav();if(event==='PASSWORD_RECOVERY'){showPage('recover');}});
-(async()=>{try{const confirmed=await handleEmailConfirmation();await loadProfile();if(confirmed){syncNav();await showPage('login');return;}if(await renderPublicDetail())return;if(current){await showPage('dashboard');}else{await showPage('home');}}catch(e){console.error(e);syncNav();notice('Le lien de confirmation est invalide ou expiré. Depuis Connexion, saisissez votre adresse e-mail puis choisissez « Renvoyer l’e-mail de confirmation ».');if(!(await renderPublicDetail()))showPage('login');}})();
+sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!current)profile=null;syncNav();if(event==='PASSWORD_RECOVERY')showPage('recover');});
+(async()=>{
+ let confirmationHandled=false;
+ try{confirmationHandled=await handleEmailConfirmation();}
+ catch(error){console.error('FormaKect: échec du lien de confirmation',error);syncNav();notice('Le lien de confirmation est invalide ou expiré. Demandez un nouveau lien uniquement si votre compte exige une confirmation.');confirmationHandled=true;}
+ try{await loadProfile();}
+ catch(error){console.error('FormaKect: erreur de chargement du profil',error);syncNav();notice('Impossible de charger votre espace : '+(error?.message||'erreur de connexion au service. Réessayez.'));await showPage('login');return;}
+ if(confirmationHandled){syncNav();await showPage('login');return;}
+ try{if(await renderPublicDetail())return;if(current)await showPage('dashboard');else await showPage('home');}
+ catch(error){console.error('FormaKect: erreur pendant le chargement de la page',error);notice('La page n’a pas pu être chargée. Actualisez puis réessayez.');if(!current)await showPage('home');}
+})();
