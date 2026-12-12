@@ -260,6 +260,10 @@ async function showTeacherTab(tab){
 async function createAssessment(e){
  e.preventDefault();const course_id=document.getElementById('assessmentCourseId').value,title=document.getElementById('assessmentTitle').value.trim(),max_score=Number(document.getElementById('assessmentMax').value),weight=Number(document.getElementById('assessmentWeight').value);
  if(!title||max_score<=0||weight<=0||weight>100){notice('Vérifiez les informations de l’évaluation.');return;}
+ const {data:currentAssessments,error:readError}=await sb.from('assessments').select('weight').eq('course_id',course_id);
+ if(readError){notice('Lecture des évaluations impossible : '+readError.message);return;}
+ const total=(currentAssessments||[]).reduce((sum,item)=>sum+Number(item.weight),0)+weight;
+ if(total>100.001){notice('La pondération totale dépasserait 100 %. Il reste '+Math.max(0,100-(total-weight))+' %.');return;}
  const {error}=await sb.from('assessments').insert({course_id,title,max_score,weight});
  if(error){notice('Création impossible : '+error.message);return;}await showTeacherTab('deliberations');notice('Évaluation ajoutée.',true);
 }
@@ -305,15 +309,16 @@ async function issueLearnerCertificate(enrollment_id){
  const {data:e,error}=await sb.from('enrollments').select('id,course_id,guest_name,learner_id,profiles(full_name)').eq('id',enrollment_id).single();if(error)throw error;
  const {data:c,error:ce}=await sb.from('courses').select('title,teacher_id').eq('id',e.course_id).single();if(ce)throw ce;
  const {data:existing,error:xe}=await sb.from('certificates').select('id').eq('enrollment_id',enrollment_id).maybeSingle();if(xe)throw xe;if(existing)return existing.id;
+ const {data:template,error:te}=await sb.from('certificate_templates').select('background_url').eq('teacher_id',c.teacher_id).eq('course_id',e.course_id).maybeSingle();if(te)throw te;
  const learner_name=e.profiles?.full_name||e.guest_name||'Apprenant';
  const number='FK-'+new Date().getFullYear()+'-'+crypto.randomUUID().slice(0,8).toUpperCase();
- const {data:cert,error:insertError}=await sb.from('certificates').insert({enrollment_id,certificate_number:number,learner_name,course_title:c.title,status:'Délivrée'}).select('id').single();
+ const {data:cert,error:insertError}=await sb.from('certificates').insert({enrollment_id,certificate_number:number,learner_name,course_title:c.title,file_url:template?.background_url||null,status:'Délivrée'}).select('id').single();
  if(insertError)throw insertError;return cert.id;
 }
 async function printLearnerCertificate(id){
  const {data:cert,error}=await sb.from('certificates').select('*').eq('id',id).single();if(error){notice(error.message);return;}
  const win=window.open('','_blank');if(!win){notice('Autorisez les fenêtres pop-up pour imprimer l’attestation.');return;}
- win.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Attestation '+esc(cert.certificate_number)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Georgia,serif;color:#173d30;margin:0}.cert{height:180mm;border:9px double #176047;display:flex;align-items:center;justify-content:center;text-align:center;padding:20mm;box-sizing:border-box}.content{width:100%}h1{font-size:38px;letter-spacing:3px}h2{font-size:32px;color:#b98522}p{font-size:19px}.num{font-size:12px;margin-top:35px}</style><div class="cert"><div class="content"><h1>ATTESTATION DE FORMATION</h1><p>Nous certifions que</p><h2>'+esc(cert.learner_name)+'</h2><p>a suivi avec succès la formation</p><h2>'+esc(cert.course_title)+'</h2><p>Délivrée le '+new Date(cert.issued_at).toLocaleDateString('fr-FR')+'</p><div class="num">N° '+esc(cert.certificate_number)+' · Code de vérification : '+esc(cert.verification_code)+'</div></div></div><script>window.onload=()=>window.print()<\/script></html>');
+ win.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Attestation '+esc(cert.certificate_number)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Georgia,serif;color:#173d30;margin:0}.cert{height:180mm;border:9px double #176047;display:flex;align-items:center;justify-content:center;text-align:center;padding:20mm;box-sizing:border-box;position:relative;overflow:hidden}.cert img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}.content{position:relative;z-index:1;background:rgba(255,255,255,.86);padding:16px;width:100%}h1{font-size:38px;letter-spacing:3px}h2{font-size:32px;color:#b98522}p{font-size:19px}.num{font-size:12px;margin-top:35px}</style><div class="cert">'+(cert.file_url?'<img src="'+esc(cert.file_url)+'">':'')+'<div class="content"><h1>ATTESTATION DE FORMATION</h1><p>Nous certifions que</p><h2>'+esc(cert.learner_name)+'</h2><p>a suivi avec succès la formation</p><h2>'+esc(cert.course_title)+'</h2><p>Délivrée le '+new Date(cert.issued_at).toLocaleDateString('fr-FR')+'</p><div class="num">N° '+esc(cert.certificate_number)+' · Code de vérification : '+esc(cert.verification_code)+'</div></div></div><script>window.onload=()=>window.print()<\/script></html>');
  win.document.close();
 }
 function makeSlug(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'publication';}
