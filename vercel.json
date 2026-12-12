@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/produit/:slug",
+      "destination": "/api/share?kind=produit&slug=:slug"
+    },
+    {
+      "source": "/formation/:slug",
+      "destination": "/api/share?kind=formation&slug=:slug"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index.js"
     }
