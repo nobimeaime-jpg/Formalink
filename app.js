@@ -315,15 +315,21 @@ async function saveCertificateTemplate(e){
 async function issueLearnerCertificate(enrollment_id){
  const {data:e,error}=await sb.from('enrollments').select('id,course_id,guest_name,learner_id,profiles(full_name)').eq('id',enrollment_id).single();if(error)throw error;
  const {data:course,error:ce}=await sb.from('courses').select('title,teacher_id').eq('id',e.course_id).single();if(ce)throw ce;
- const {data:existing,error:xe}=await sb.from('certificates').select('id,file_url,certificate_number').eq('enrollment_id',enrollment_id).maybeSingle();if(xe)throw xe;
- if(existing?.file_url?.toLowerCase().includes('.pdf'))return existing.id;
- const {data:template,error:te}=await sb.from('certificate_templates').select('background_url,text_layout').eq('teacher_id',course.teacher_id).eq('course_id',e.course_id).maybeSingle();if(te)throw te;
  const learner=e.profiles?.full_name||e.guest_name||'Apprenant';
- const number=existing?.certificate_number||('FK-'+new Date().getFullYear()+'-'+crypto.randomUUID().slice(0,8).toUpperCase());
- let cert=existing;
- if(!cert){const {data:created,error:ie}=await sb.from('certificates').insert({enrollment_id,certificate_number:number,learner_name:learner,course_title:course.title,file_url:null,status:'Délivrée'}).select('id').single();if(ie)throw ie;cert=created;}
- const fileUrl=await createCertificatePdf({id:cert.id,name:learner,course:course.title,number,background:template?.background_url,design:template?.text_layout?.design||'classic'});
- const {error:ue}=await sb.from('certificates').update({file_url:fileUrl}).eq('id',cert.id);if(ue)throw ue;return cert.id;
+ let {data:cert,error:xe}=await sb.from('certificates').select('id,file_url,certificate_number,learner_name,course_title').eq('enrollment_id',enrollment_id).maybeSingle();if(xe)throw xe;
+ if(!cert){
+  const number='FK-'+new Date().getFullYear()+'-'+crypto.randomUUID().slice(0,8).toUpperCase();
+  const {data:created,error:ie}=await sb.from('certificates').insert({enrollment_id,certificate_number:number,learner_name:learner,course_title:course.title,file_url:null,status:'Délivrée'}).select('id,file_url,certificate_number,learner_name,course_title').single();
+  if(ie){
+   if(ie.code!=='23505')throw ie;
+   const retry=await sb.from('certificates').select('id,file_url,certificate_number,learner_name,course_title').eq('enrollment_id',enrollment_id).single();
+   if(retry.error)throw retry.error;cert=retry.data;
+  }else cert=created;
+ }
+ if(cert.file_url&&/\.pdf(?:$|[?#])/i.test(cert.file_url))return cert.id;
+ const {data:template,error:te}=await sb.from('certificate_templates').select('background_url,text_layout').eq('teacher_id',course.teacher_id).eq('course_id',e.course_id).maybeSingle();if(te)throw te;
+ const fileUrl=await createCertificatePdf({id:cert.id,name:learner,course:course.title,number:cert.certificate_number,background:template?.background_url,design:template?.text_layout?.design||'classic'});
+ const {error:ue}=await sb.from('certificates').update({file_url:fileUrl,learner_name:learner,course_title:course.title,status:'Délivrée'}).eq('id',cert.id);if(ue)throw ue;return cert.id;
 }
 async function createCertificatePdf({id,name,course,number,background,design}){
  const {PDFDocument,StandardFonts,rgb}=await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
