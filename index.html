@@ -66,6 +66,10 @@ async function renderCourses(){
 }
 function renderAuth(mode,role){
  const root=document.getElementById('authContent');
+ if(mode==='recover'){
+  root.innerHTML='<div class="eyebrow" style="color:var(--g)">Sécurité du compte</div><h2>Créer un nouveau mot de passe</h2><form onsubmit="completePasswordRecovery(event)"><div class="field"><label>Nouveau mot de passe (6 caractères minimum)</label><input id="newPassword" type="password" minlength="6" required autocomplete="new-password"></div><div class="field"><label>Confirmer le mot de passe</label><input id="confirmPassword" type="password" minlength="6" required autocomplete="new-password"></div><p><button class="btn green">Enregistrer le nouveau mot de passe</button></p></form>';
+  return;
+ }
  if(mode==='login'){
  root.innerHTML='<div class="eyebrow" style="color:var(--g)">Bienvenue</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted"><a href="#" onclick="resetPassword();return false">Mot de passe oublié ?</a></p><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
  return;
@@ -98,6 +102,13 @@ async function resetPassword(){
  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://formakect.vercel.app/'});
  if(error){notice('Envoi impossible : '+error.message);return;}
  notice('Si cette adresse possède un compte, un lien de réinitialisation vient d’être envoyé. Vérifiez aussi les courriers indésirables.',true);
+}
+async function completePasswordRecovery(e){
+ e.preventDefault();const password=document.getElementById('newPassword').value,confirmPassword=document.getElementById('confirmPassword').value;
+ if(password.length<6){notice('Le mot de passe doit contenir au moins 6 caractères.');return;}
+ if(password!==confirmPassword){notice('Les deux mots de passe ne correspondent pas.');return;}
+ const {error}=await sb.auth.updateUser({password});if(error){notice('Modification impossible : '+error.message);return;}
+ notice('Mot de passe modifié. Vous pouvez maintenant vous connecter.',true);await sb.auth.signOut();current=null;profile=null;syncNav();showPage('login');
 }
 async function logout(){await sb.auth.signOut();current=null;profile=null;syncNav();showPage('home');}
 async function renderDashboard(){
@@ -282,7 +293,7 @@ async function reviewEnroll(enrollId,status){
  if(!confirm('Confirmer le statut « '+status+' » ? Vérifiez le dépôt dans votre compte Mobile Money avant de valider.'))return;
  const {error}=await sb.from('enrollments').update({status,reviewed_at:new Date().toISOString()}).eq('id',enrollId);if(error){notice(error.message);return;}await renderDashboard();
 }
-sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!current)profile=null;syncNav();if(event==='PASSWORD_RECOVERY'){notice('Vous pouvez maintenant vous reconnecter avec votre nouveau mot de passe après la réinitialisation.');}});
+sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!current)profile=null;syncNav();if(event==='PASSWORD_RECOVERY'){showPage('recover');}});
 (async()=>{try{await loadProfile();if(await renderPublicDetail())return;if(current){await showPage('dashboard');}else{await showPage('home');}}catch(e){console.error(e);syncNav();if(!(await renderPublicDetail()))showPage('home');}})();
 </script>
 </body></html>
