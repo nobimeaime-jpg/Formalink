@@ -314,13 +314,52 @@ async function saveCertificateTemplate(e){
 }
 async function issueLearnerCertificate(enrollment_id){
  const {data:e,error}=await sb.from('enrollments').select('id,course_id,guest_name,learner_id,profiles(full_name)').eq('id',enrollment_id).single();if(error)throw error;
- const {data:c,error:ce}=await sb.from('courses').select('title,teacher_id').eq('id',e.course_id).single();if(ce)throw ce;
- const {data:existing,error:xe}=await sb.from('certificates').select('id').eq('enrollment_id',enrollment_id).maybeSingle();if(xe)throw xe;if(existing)return existing.id;
- const {data:template,error:te}=await sb.from('certificate_templates').select('background_url').eq('teacher_id',c.teacher_id).eq('course_id',e.course_id).maybeSingle();if(te)throw te;
- const learner_name=e.profiles?.full_name||e.guest_name||'Apprenant';
- const number='FK-'+new Date().getFullYear()+'-'+crypto.randomUUID().slice(0,8).toUpperCase();
- const {data:cert,error:insertError}=await sb.from('certificates').insert({enrollment_id,certificate_number:number,learner_name,course_title:c.title,file_url:template?.background_url||null,status:'Délivrée'}).select('id').single();
- if(insertError)throw insertError;return cert.id;
+ const {data:course,error:ce}=await sb.from('courses').select('title,teacher_id').eq('id',e.course_id).single();if(ce)throw ce;
+ const {data:existing,error:xe}=await sb.from('certificates').select('id,file_url,certificate_number').eq('enrollment_id',enrollment_id).maybeSingle();if(xe)throw xe;
+ if(existing?.file_url?.toLowerCase().includes('.pdf'))return existing.id;
+ const {data:template,error:te}=await sb.from('certificate_templates').select('background_url,text_layout').eq('teacher_id',course.teacher_id).eq('course_id',e.course_id).maybeSingle();if(te)throw te;
+ const learner=e.profiles?.full_name||e.guest_name||'Apprenant';
+ const number=existing?.certificate_number||('FK-'+new Date().getFullYear()+'-'+crypto.randomUUID().slice(0,8).toUpperCase());
+ let cert=existing;
+ if(!cert){const {data:created,error:ie}=await sb.from('certificates').insert({enrollment_id,certificate_number:number,learner_name:learner,course_title:course.title,file_url:null,status:'Délivrée'}).select('id').single();if(ie)throw ie;cert=created;}
+ const fileUrl=await createCertificatePdf({id:cert.id,name:learner,course:course.title,number,background:template?.background_url,design:template?.text_layout?.design||'classic'});
+ const {error:ue}=await sb.from('certificates').update({file_url:fileUrl}).eq('id',cert.id);if(ue)throw ue;return cert.id;
+}
+async function createCertificatePdf({id,name,course,number,background,design}){
+ const {PDFDocument,StandardFonts,rgb}=await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
+ let pdf,page,w=841.89,h=595.28;
+ if(background){
+  const response=await fetch(background);if(!response.ok)throw new Error('Téléchargement du modèle impossible.');
+  const bytes=await response.arrayBuffer();
+  if(/\.pdf(?:$|\?)/i.test(background)){pdf=await PDFDocument.load(bytes);page=pdf.getPages()[0];if(!page)throw new Error('Le PDF modèle est vide.');({width:w,height:h}=page.getSize());}
+  else{pdf=await PDFDocument.create();page=pdf.addPage([w,h]);const type=response.headers.get('content-type')||'';const img=(type.includes('png')||/\.png(?:$|\?)/i.test(background))?await pdf.embedPng(bytes):await pdf.embedJpg(bytes);page.drawImage(img,{x:0,y:0,width:w,height:h});}
+ }else{pdf=await PDFDocument.create();page=pdf.addPage([w,h]);}
+ const normal=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+ const main=design==='navy'?rgb(.08,.16,.29):design==='minimal'?rgb(.16,.25,.23):rgb(.08,.31,.23);
+ const accent=design==='minimal'?rgb(.27,.48,.4):rgb(.83,.62,.22);
+ const center=(txt,y,size,font,color)=>page.drawText(txt,{x:(w-font.widthOfTextAtSize(txt,size))/2,y,size,font,color});
+ if(!background){
+  page.drawRectangle({x:22,y:22,width:w-44,height:h-44,borderColor:main,borderWidth:4});
+  page.drawRectangle({x:31,y:31,width:w-62,height:h-62,borderColor:accent,borderWidth:1.5});
+  center('FORMAKECT',h-70,13,bold,main);center('ATTESTATION DE FORMATION',h-160,29,bold,main);
+  center('Nous certifions par la présente que',h-215,15,normal,main);center(name,h-275,29,bold,accent);
+  center('a suivi avec succès la formation',h-322,15,normal,main);center(course,h-370,21,bold,main);
+  page.drawText('Délivrée le '+new Date().toLocaleDateString('fr-FR'),{x:55,y:85,size:12,font:normal,color:main});
+  page.drawText('Signature et cachet du formateur',{x:w-270,y:85,size:12,font:normal,color:main});
+ }else{
+  center('ATTESTATION DE FORMATION',h*.72,25,bold,main);center('Nous certifions que',h*.61,14,normal,main);
+  center(name,h*.52,25,bold,accent);center('a suivi avec succès la formation',h*.42,14,normal,main);
+  center(course,h*.34,19,bold,main);
+ }
+ page.drawText('N° '+number,{x:55,y:38,size:10,font:normal,color:main});
+ const bytes=await pdf.save(),path=current.id+'/certificats/'+id+'.pdf';
+ const upload=await sb.storage.from('formakect-media').upload(path,bytes,{upsert:true,contentType:'application/pdf'});if(upload.error)throw upload.error;
+ return sb.storage.from('formakect-media').getPublicUrl(path).data.publicUrl;
+}
+async function downloadCertificatePdf(id){
+ const {data:cert,error}=await sb.from('certificates').select('file_url,certificate_number').eq('id',id).single();
+ if(error||!cert?.file_url||!cert.file_url.toLowerCase().includes('.pdf')){notice('Le PDF de cette attestation n’est pas encore disponible.');return;}
+ const a=document.createElement('a');a.href=cert.file_url;a.download='Attestation-'+(cert.certificate_number||id)+'.pdf';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
 }
 async function printLearnerCertificate(id){
  const {data:cert,error}=await sb.from('certificates').select('*').eq('id',id).single();if(error){notice(error.message);return;}
