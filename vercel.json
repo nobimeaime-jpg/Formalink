@@ -2,15 +2,15 @@
   "rewrites": [
     {
       "source": "/formateur/:slug",
-      "destination": "/api/share?kind=formateur&slug=:slug"
+      "destination": "/?formateur=:slug"
     },
     {
       "source": "/produit/:slug",
-      "destination": "/api/share?kind=produit&slug=:slug"
+      "destination": "/?produit=:slug"
     },
     {
       "source": "/formation/:slug",
-      "destination": "/api/share?kind=formation&slug=:slug"
+      "destination": "/?formation=:slug"
     },
     {
       "source": "/api/(.*)",
