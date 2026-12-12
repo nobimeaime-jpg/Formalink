@@ -13,7 +13,7 @@
 <header class="header"><div class="wrap nav"><a class="brand" href="#" onclick="showPage('home')">Forma<span>Kect</span></a><nav class="navlinks"><a href="#formations">Formations</a><a href="#how">Fonctionnement</a><a href="#" onclick="showPage('dashboard')">Mon espace</a></nav><div class="actions" style="margin:0"><button class="btn outline small" onclick="showPage('login')" id="loginNav">Connexion</button><button class="btn small" onclick="showPage('register')" id="registerNav">Créer un compte</button><button class="btn light small hidden" onclick="logout()" id="logoutNav">Déconnexion</button></div></div></header>
 <main id="homePage">
 <section class="hero"><div class="wrap heroGrid"><div><div class="eyebrow">Formation professionnelle · Commerce · Savoir-faire</div><h1>Faites grandir<br>vos compétences<br><span style="color:var(--gold)">et vos activités.</span></h1><p>Découvrez des formations en présentiel, inscrivez-vous auprès d'un formateur et retrouvez vos résultats et attestations dans votre espace personnel. Professionnels : présentez vos produits et recevez des commandes directement.</p><div class="actions"><a class="btn" href="#formations">Découvrir les formations</a><button class="btn outline" onclick="showPage('register','Formateur')">Devenir formateur-vendeur</button></div></div><aside class="heroPanel"><div><span>Formations en présentiel</span><b>01</b></div><div><span>Formateurs-vendeurs</span><b>02</b></div><div><span>Vendeurs indépendants</span><b>03</b></div><p class="smalltext" style="color:#dce8e0">Publiez, gérez les inscriptions, recevez des commandes et délivrez des attestations.</p></aside></div></section>
-<section class="section wrap" id="formations"><div class="sectionHead"><div><div class="eyebrow" style="color:var(--g)">Catalogue</div><h2>Découvrez les formations</h2><p class="muted">Consultez les programmes, les dates, les frais et inscrivez-vous directement depuis la fiche.</p></div><button class="btn green" onclick="showPage('register','Formateur')">Devenir formateur</button></div><div id="publicCourses" class="grid"></div></section>
+<section class="section wrap" id="formations"><div class="panel" style="text-align:center"><div class="eyebrow" style="color:var(--g)">Fiches publiques</div><h2>Accédez directement aux formations et produits</h2><p class="muted">Chaque formateur et vendeur partage un lien personnel vers ses fiches détaillées. Les visiteurs arrivent directement sur la fiche avec son formulaire d’inscription ou de commande.</p><button class="btn green" onclick="showPage('register','Formateur')">Créer mon espace professionnel</button></div></section>
 <section class="section wrap" id="how"><div class="eyebrow" style="color:var(--g)">Simple et transparent</div><h2>Comment fonctionne FormaKect ?</h2><div class="grid"><article class="card"><span class="tag">01 · Choisir</span><h3>Trouvez votre formation</h3><p class="muted">Consultez le programme, le lieu et les dates de la formation.</p></article><article class="card"><span class="tag">02 · S'inscrire</span><h3>Effectuez le dépôt</h3><p class="muted">Remplissez le formulaire directement sur la fiche et envoyez votre demande.</p></article><article class="card"><span class="tag">03 · Commencer</span><h3>Attendez la validation</h3><p class="muted">Après acceptation, votre espace personnel est rattaché à la formation.</p></article></div><div class="notice" style="margin-top:18px"><b>Paiements en ligne automatiques bientôt disponibles.</b> Pour le moment, le paiement se fait par dépôt manuel sur le numéro communiqué par le formateur. FormaKect ne collecte pas directement l'argent.</div></section>
 <section class="section wrap"><div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap"><div><div class="eyebrow" style="color:var(--g)">Espace professionnel</div><h2>Présentez votre activité en ligne.</h2><p class="muted">Formateur-vendeur : publiez vos formations, produits et services. Vendeur : présentez vos articles et recevez des commandes avec paiement à la livraison.</p></div><button class="btn green" onclick="showPage('register','Formateur')">Devenir formateur</button></div></section>
 </main>
@@ -211,7 +211,13 @@ async function copyPublicLink(kind,slug){
  }
 }
 async function renderPublicDetail(){
- const params=new URLSearchParams(location.search),productSlug=params.get('produit'),courseSlug=params.get('formation'),teacherSlug=params.get('formateur');
+ const params=new URLSearchParams(location.search);
+ const path=location.pathname.split('/').filter(Boolean);
+ const pathKind=path.length===2?path[0]:null;
+ const pathSlug=path.length===2?decodeURIComponent(path[1]):null;
+ const productSlug=params.get('produit')||(pathKind==='produit'?pathSlug:null);
+ const courseSlug=params.get('formation')||(pathKind==='formation'?pathSlug:null);
+ const teacherSlug=params.get('formateur')||(pathKind==='formateur'?pathSlug:null);
  if(!productSlug&&!courseSlug&&!teacherSlug)return false;
  const kind=teacherSlug?'formateur':productSlug?'produit':'formation',slug=teacherSlug||productSlug||courseSlug,root=document.getElementById('homePage');
  root.innerHTML='<section class="section wrap"><div class="empty">Chargement de la fiche…</div></section>';
@@ -276,8 +282,15 @@ async function deleteCourse(id){
 }
 async function createCourse(e){
  e.preventDefault();
- const title=document.getElementById('cTitle').value.trim(),file=document.getElementById('cPoster').files[0];if(!file){notice('Ajoute l’affiche de la formation.');return;}const poster_url=await uploadMedia(file);if(!poster_url)return;const c={teacher_id:current.id,title,slug:makeSlug(title)+'-'+crypto.randomUUID().slice(0,8),poster_url,category:'Générale',start_date:document.getElementById('cStart').value,end_date:document.getElementById('cEnd').value,enrollment_deadline:document.getElementById('cDeadline').value,description:document.getElementById('cDesc').value.trim(),price:Number(document.getElementById('cPrice').value),fee:Number(document.getElementById('cFee').value),operator:document.getElementById('cOperator').value,pay_phone:document.getElementById('cPayPhone').value.trim(),pay_name:document.getElementById('cPayName').value.trim(),status:'Publié'};
- if(c.fee>c.price){notice('Les frais d’inscription ne peuvent pas dépasser le prix total.');return;}if(c.end_date<c.start_date||c.enrollment_deadline>c.start_date){notice('Vérifiez les dates : la fin doit suivre le début et les inscriptions doivent se terminer au plus tard au début de la formation.');return;}
+ const title=document.getElementById('cTitle').value.trim();
+ const startDate=document.getElementById('cStart').value.trim(),endDate=document.getElementById('cEnd').value.trim(),deadline=document.getElementById('cDeadline').value.trim();
+ if(!title){notice('Ajoute le titre de la formation.');return;}
+ if(!startDate||!endDate||!deadline){notice('Renseigne les trois dates : début, fin et clôture des inscriptions.');return;}
+ if(endDate<startDate||deadline>startDate){notice('Vérifie les dates : la fin doit suivre le début et les inscriptions doivent se terminer au plus tard au début de la formation.');return;}
+ const file=document.getElementById('cPoster').files[0];if(!file){notice('Ajoute l’affiche de la formation.');return;}
+ const poster_url=await uploadMedia(file);if(!poster_url)return;
+ const c={teacher_id:current.id,title,slug:makeSlug(title)+'-'+crypto.randomUUID().slice(0,8),poster_url,category:'Générale',start_date:startDate||null,end_date:endDate||null,enrollment_deadline:deadline||null,description:document.getElementById('cDesc').value.trim(),price:Number(document.getElementById('cPrice').value),fee:Number(document.getElementById('cFee').value),operator:document.getElementById('cOperator').value,pay_phone:document.getElementById('cPayPhone').value.trim(),pay_name:document.getElementById('cPayName').value.trim(),status:'Publié'};
+ if(c.fee>c.price){notice('Les frais d’inscription ne peuvent pas dépasser le prix total.');return;}
  const {error}=await sb.from('courses').insert(c);if(error){notice(error.message);return;}notice('Formation publiée. Voici son lien partageable.',true);await renderDashboard();copyPublicLink('formation',c.slug);
 }
 async function renderLearner(root){
