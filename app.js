@@ -329,7 +329,7 @@ async function issueLearnerCertificate(enrollment_id){
  if(cert.file_url&&/\.pdf(?:$|[?#])/i.test(cert.file_url))return cert.id;
  const {data:template,error:te}=await sb.from('certificate_templates').select('background_url,text_layout').eq('teacher_id',course.teacher_id).eq('course_id',e.course_id).maybeSingle();if(te)throw te;
  const fileUrl=await createCertificatePdf({id:cert.id,name:learner,course:course.title,number:cert.certificate_number,background:template?.background_url,design:template?.text_layout?.design||'classic'});
- const {error:ue}=await sb.from('certificates').update({file_url:fileUrl,learner_name:learner,course_title:course.title,status:'Délivrée'}).eq('id',cert.id);if(ue)throw ue;return cert.id;
+ const {data:saved,error:ue}=await sb.from('certificates').update({file_url:fileUrl,learner_name:learner,course_title:course.title,status:'Délivrée'}).eq('id',cert.id).select('id,file_url').single();if(ue)throw ue;if(!saved?.file_url)throw new Error("Le PDF a été créé mais son adresse n’a pas été enregistrée dans Supabase. Vérifiez les droits de modification de la table certificates.");return cert.id;
 }
 async function createCertificatePdf({id,name,course,number,background,design}){
  const {PDFDocument,StandardFonts,rgb}=await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
@@ -364,7 +364,7 @@ async function createCertificatePdf({id,name,course,number,background,design}){
 }
 async function downloadCertificatePdf(id){
  const {data:cert,error}=await sb.from('certificates').select('file_url,certificate_number').eq('id',id).single();
- if(error||!cert?.file_url||!cert.file_url.toLowerCase().includes('.pdf')){notice('Le PDF de cette attestation n’est pas encore disponible.');return;}
+ if(error){notice('Lecture de l’attestation impossible : '+error.message);return;}if(!cert?.file_url||!cert.file_url.toLowerCase().includes('.pdf')){notice('Le PDF est absent. Demandez au formateur de relancer la génération de cette attestation.');return;}
  const response=await fetch(cert.file_url);if(!response.ok){notice('Téléchargement du PDF impossible.');return;}const blob=await response.blob(),url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Attestation-'+(cert.certificate_number||id)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 async function printLearnerCertificate(id){return downloadCertificatePdf(id);}
