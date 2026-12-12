@@ -101,6 +101,12 @@ async function renderTeacher(root){
 function showTeacherTab(tab){
  const root=document.getElementById('teacherTabContent');if(!root)return;
  const d=window.teacherData||{courses:[],offers:[],enrs:[]};
+ if(tab==='portfolio'){
+ const {data:p}=await sb.from('teacher_public_profiles').select('*').eq('teacher_id',current.id).maybeSingle();
+ const slug=p?.public_slug||makeSlug(profile.full_name)+'-'+current.id.slice(0,6);
+ root.innerHTML='<div class="panel"><h3>Mon profil public / portfolio</h3><p>Cette page présente votre activité et rassemble automatiquement vos produits, services et formations publiés.</p><form onsubmit="saveTeacherPortfolio(event)"><div class="formGrid"><div class="field full"><label>Nom affiché</label><input id="tpName" value="'+esc(p?.display_name||profile.full_name)+'" required></div><div class="field"><label>Votre métier / spécialité</label><input id="tpProfession" value="'+esc(p?.profession||'')+'" placeholder="Ex. Graphiste, formateur en informatique"></div><div class="field"><label>Ville</label><input id="tpCity" value="'+esc(p?.city||'')+'" placeholder="Ex. Cotonou"></div><div class="field full"><label>Présentation / biographie</label><textarea id="tpBio" placeholder="Présentez votre expérience, vos compétences et vos réalisations">'+esc(p?.bio||'')+'</textarea></div><div class="field full"><label>Photo de profil (facultatif)</label><input id="tpAvatar" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="field full"><label>Adresse personnalisée</label><input value="'+esc(slug)+'" disabled><small class="muted">Elle sera utilisée dans votre lien public.</small></div></div><p><button class="btn green">Enregistrer mon profil public</button></p></form>'+(p?'<p><button class="btn light" onclick="copyPublicLink(\\'formateur\\',\\''+esc(p.public_slug)+'\\')">Copier le lien de mon portfolio</button></p>':'<p class="muted smalltext">Enregistrez votre profil pour créer votre lien public.</p>')+'</div>';
+ return;
+ }
  if(tab==='articles'||tab==='services'){
  const kind=tab==='articles'?'Article':'Service', list=d.offers.filter(x=>x.kind===kind);
  root.innerHTML='<div class="panel"><h3>'+(kind==='Article'?'Mes produits / articles':'Mes services')+'</h3><form onsubmit="saveOffering(event,\''+kind+'\')"><div class="formGrid"><div class="field full"><label>Nom / titre</label><input id="oTitle" placeholder="'+(kind==='Article'?'Ex. T-shirts personnalisés':'Ex. Création de logo')+'" required maxlength="140"></div><div class="field full"><label>Description</label><textarea id="oDesc" required></textarea></div><div class="field full"><label>Photo principale du produit ou service</label><input id="oImage" type="file" accept="image/png,image/jpeg,image/webp" required></div><div class="field"><label>Quantité disponible (facultatif)</label><input id="oStock" type="number" min="0"></div><div class="field full"><label>Photo principale</label><input id="oImage" type="file" accept="image/png,image/jpeg,image/webp" required></div><div class="field"><label>Stock / quantité disponible (facultatif)</label><input id="oStock" type="number" min="0"></div><div class="field"><label>Prix (FCFA)</label><input id="oPrice" type="number" min="0" required></div><div class="field"><label>Opérateur de paiement</label><select id="oOperator"><option>MTN MoMo</option><option>Moov Money</option><option>Celtiis Cash</option><option>Autre opérateur</option></select></div><div class="field"><label>Numéro de paiement</label><input id="oPhone" type="tel" required></div><div class="field"><label>Nom du bénéficiaire</label><input id="oPayName" required></div></div><p><button class="btn green">Ajouter '+(kind==='Article'?'cet article':'ce service')+'</button></p></form></div><div class="panel"><h3>Mes publications ('+list.length+')</h3>'+(list.length?list.map(x=>'<div class="card" style="margin:10px 0">'+(x.image_url?'<img src="'+esc(x.image_url)+'" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px">':'')+'<b>'+esc(x.title)+'</b><p class="muted smalltext">'+money(x.price)+' · '+esc(x.operator)+' '+esc(x.pay_phone)+' · '+esc(x.pay_name)+'</p><p>'+esc(x.description)+'</p><span class="pill">'+esc(x.status)+'</span><p><button class="btn light small" onclick="copyPublicLink(\'produit\',\''+esc(x.slug)+'\')">Copier le lien</button> <button class="btn danger small" onclick="deleteOffering(\''+x.id+'\')">Supprimer</button></p></div>').join(''):'<div class="empty">Aucune publication pour le moment.</div>')+'</div>';
@@ -131,13 +137,23 @@ async function uploadMedia(file){
  if(error){notice('Envoi de la photo impossible : '+error.message);return null;}
  return sb.storage.from('formalink-media').getPublicUrl(path).data.publicUrl;
 }
-function publicLink(kind,slug){return window.location.origin+'/'+(kind==='produit'?'produit/':'formation/')+encodeURIComponent(slug);}
+function publicLink(kind,slug){return window.location.origin+'/'+(kind==='produit'?'produit/':kind==='formateur'?'formateur/':'formation/')+encodeURIComponent(slug);}
 async function copyPublicLink(kind,slug){const url=publicLink(kind,slug);try{await navigator.clipboard.writeText(url);notice('Lien copié. Partage-le sur TikTok, WhatsApp ou Facebook.',true);}catch(e){notice('Copie impossible. Voici le lien : '+url,true);}}
 async function renderPublicDetail(){
- const params=new URLSearchParams(location.search),productSlug=params.get('produit'),courseSlug=params.get('formation');
- if(!productSlug&&!courseSlug)return false;
- const kind=productSlug?'produit':'formation',slug=productSlug||courseSlug,root=document.getElementById('homePage');
+ const params=new URLSearchParams(location.search),productSlug=params.get('produit'),courseSlug=params.get('formation'),teacherSlug=params.get('formateur');
+ if(!productSlug&&!courseSlug&&!teacherSlug)return false;
+ const kind=teacherSlug?'formateur':productSlug?'produit':'formation',slug=teacherSlug||productSlug||courseSlug,root=document.getElementById('homePage');
  root.innerHTML='<section class="section wrap"><div class="empty">Chargement de la fiche…</div></section>';
+ if(kind==='formateur'){
+  const {data:p,error}=await sb.from('teacher_public_profiles').select('*').eq('public_slug',slug).single();
+  if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Ce portfolio est introuvable.</div><a href="/">Retour à FormaLink</a></section>';return true;}
+  const [or,cr]=await Promise.all([sb.from('offerings').select('*').eq('teacher_id',p.teacher_id).eq('status','Publié').order('created_at',{ascending:false}),sb.from('courses').select('*').eq('teacher_id',p.teacher_id).eq('status','Publié').order('created_at',{ascending:false})]);
+  if(or.error||cr.error){root.innerHTML='<section class="section wrap"><div class="empty">Impossible de charger ce portfolio.</div></section>';return true;}
+  const cards=(or.data||[]).map(x=>'<article class="card">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px">':'')+'<span class="tag">'+esc(x.kind)+'</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/produit/'+encodeURIComponent(x.slug)+'">Voir et commander</a></article>').join('');
+  const courses=(cr.data||[]).map(x=>'<article class="card">'+(x.poster_url?'<img src="'+esc(x.poster_url)+'" alt="'+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px">':'')+'<span class="tag">Formation</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/formation/'+encodeURIComponent(x.slug)+'">Voir et s’inscrire</a></article>').join('');
+  root.innerHTML='<section class="section wrap"><div class="panel" style="text-align:center;padding:30px">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" style="width:120px;height:120px;object-fit:cover;border-radius:50%;margin:auto">':'')+'<h1>'+esc(p.display_name)+'</h1><p class="tag">'+esc(p.profession||'Professionnel')+(p.city?' · '+esc(p.city):'')+'</p><p style="max-width:720px;margin:12px auto">'+esc(p.bio||'Découvrez mes réalisations, produits, services et formations.')+'</p><button class="btn light" onclick="copyPublicLink(\\'formateur\\',\\''+esc(p.public_slug)+'\\')">Partager ce portfolio</button></div><h2 style="margin-top:28px">Mes produits et services</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">'+(cards||'<div class="empty">Aucun produit ou service publié.</div>')+'</div><h2 style="margin-top:28px">Mes formations</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">'+(courses||'<div class="empty">Aucune formation publiée.</div>')+'</div><p style="text-align:center;margin-top:28px"><a href="/">Découvrir FormaLink</a></p></section>';
+  return true;
+ }
  if(kind==='produit'){
   const {data:p,error}=await sb.from('offerings').select('*').eq('slug',slug).eq('status','Publié').single();
   if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Cette fiche n’est plus disponible.</div><a href="/">Retour à FormaLink</a></section>';return true;}
@@ -156,6 +172,19 @@ async function placeOrder(e,id){
  const {error}=await sb.from('orders').insert(payload);
  if(error){notice('Commande non envoyée : '+error.message);return;}
  document.getElementById('homePage').innerHTML='<section class="section wrap"><div class="panel"><h2>Commande envoyée !</h2><p>Votre commande est enregistrée. Le vendeur vous contactera pour confirmer la livraison et le paiement.</p><p><b>Mode de paiement :</b> '+esc(payload.payment_method)+'</p><a class="btn green" href="/">Retour à FormaLink</a></div></section>';
+}
+
+
+async function saveTeacherPortfolio(e){
+ e.preventDefault();
+ const name=document.getElementById('tpName').value.trim(),slug=makeSlug(name)+'-'+current.id.slice(0,6);
+ let avatar_url=null;const file=document.getElementById('tpAvatar').files[0];
+ if(file){avatar_url=await uploadMedia(file);if(!avatar_url)return;}
+ const old=await sb.from('teacher_public_profiles').select('avatar_url').eq('teacher_id',current.id).maybeSingle();
+ const payload={teacher_id:current.id,public_slug:slug,display_name:name,profession:document.getElementById('tpProfession').value.trim(),city:document.getElementById('tpCity').value.trim(),bio:document.getElementById('tpBio').value.trim(),avatar_url:avatar_url||old.data?.avatar_url||null,updated_at:new Date().toISOString()};
+ const {error}=await sb.from('teacher_public_profiles').upsert(payload,{onConflict:'teacher_id'});
+ if(error){notice('Enregistrement impossible : '+error.message);return;}
+ notice('Votre portfolio public est enregistré.',true);await renderDashboard();showTeacherTab('portfolio');
 }
 
 async function updateOrder(id,status){const {error}=await sb.from('orders').update({status}).eq('id',id);if(error){notice('Mise à jour impossible : '+error.message);return;}await renderDashboard();}
