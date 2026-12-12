@@ -314,7 +314,7 @@ async function saveCertificateTemplate(e){
 }
 async function issueLearnerCertificate(enrollment_id,forceRegenerate=false){
  const {data:e,error}=await sb.from('enrollments').select('id,course_id,guest_name,learner_id,profiles(full_name)').eq('id',enrollment_id).single();if(error)throw error;
- const {data:course,error:ce}=await sb.from('courses').select('title,teacher_id').eq('id',e.course_id).single();if(ce)throw ce;
+ const {data:course,error:ce}=await sb.from('courses').select('title,teacher_id,sponsor_logos').eq('id',e.course_id).single();if(ce)throw ce;
  const learner=e.profiles?.full_name||e.guest_name||'Apprenant';
  let {data:cert,error:xe}=await sb.from('certificates').select('id,file_url,certificate_number,learner_name,course_title').eq('enrollment_id',enrollment_id).maybeSingle();if(xe)throw xe;
  if(!cert){
