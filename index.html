@@ -60,7 +60,7 @@ function renderAuth(mode,role){
  root.innerHTML='<div class="eyebrow" style="color:var(--g)">Bienvenue</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
  return;
  }
- root.innerHTML='<div class="eyebrow" style="color:var(--g)">Rejoindre FormaLink</div><h2>Créer un compte</h2><form onsubmit="register(event)"><div class="formGrid"><div class="field"><label>Nom et prénom</label><input id="regName" required maxlength="100"></div><div class="field"><label>Type de compte</label><select id="regRole"><option '+(role==='Formateur'?'':'selected')+'>Apprenant</option><option '+(role==='Formateur'?'selected':'')+'>Formateur</option></select></div><div class="field"><label>Adresse e-mail</label><input id="regEmail" type="email" required></div><div class="field"><label>Téléphone</label><input id="regPhone" type="tel" required></div><div class="field full"><label>Mot de passe (10 caractères minimum)</label><input id="regPass" type="password" minlength="10" required></div></div><p><button class="btn green">Créer mon compte</button></p></form><p class="smalltext muted">Déjà inscrit ? <a href="#" onclick="showPage(\'login\');return false">Se connecter</a></p>';
+ root.innerHTML='<div class="eyebrow" style="color:var(--g)">Rejoindre FormaLink</div><h2>Créer un compte</h2><form onsubmit="register(event)"><div class="formGrid"><div class="field"><label>Nom et prénom</label><input id="regName" required maxlength="100"></div><div class="field"><label>Type de compte</label><select id="regRole"><option '+(role==='Formateur'?'':'selected')+'>Apprenant</option><option '+(role==='Formateur'?'selected':'')+'>Formateur</option></select></div><div class="field"><label>Adresse e-mail</label><input id="regEmail" type="email" required></div><div class="field"><label>Téléphone</label><input id="regPhone" type="tel" required></div><div class="field full"><label>Mot de passe (6 caractères minimum)</label><input id="regPass" type="password" minlength="6" required></div></div><p><button class="btn green">Créer mon compte</button></p></form><p class="smalltext muted">Déjà inscrit ? <a href="#" onclick="showPage(\'login\');return false">Se connecter</a></p>';
 }
 async function register(e){
  e.preventDefault();
@@ -138,7 +138,17 @@ async function uploadMedia(file){
  return sb.storage.from('formalink-media').getPublicUrl(path).data.publicUrl;
 }
 function publicLink(kind,slug){return window.location.origin+'/'+(kind==='produit'?'produit/':kind==='formateur'?'formateur/':'formation/')+encodeURIComponent(slug);}
-async function copyPublicLink(kind,slug){const url=publicLink(kind,slug);try{await navigator.clipboard.writeText(url);notice('Lien copié. Partage-le sur TikTok, WhatsApp ou Facebook.',true);}catch(e){notice('Copie impossible. Voici le lien : '+url,true);}}
+async function copyPublicLink(kind,slug){
+ const url=publicLink(kind,slug);
+ try{
+  if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);}
+  else{const field=document.createElement('textarea');field.value=url;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw new Error('copy failed');}
+  notice('Lien copié : '+url,true);
+ }catch(e){
+  const safe=url.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  notice('Copie automatique indisponible. Appuie longuement sur le lien pour le copier : <a href="'+safe+'" target="_blank" rel="noopener">'+safe+'</a>',true);
+ }
+}
 async function renderPublicDetail(){
  const params=new URLSearchParams(location.search),productSlug=params.get('produit'),courseSlug=params.get('formation'),teacherSlug=params.get('formateur');
  if(!productSlug&&!courseSlug&&!teacherSlug)return false;
