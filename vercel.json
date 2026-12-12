@@ -11,10 +11,6 @@
     {
       "source": "/formation/:slug",
       "destination": "/?formation=:slug"
-    },
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index.js"
     }
   ]
 }
