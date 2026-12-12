@@ -160,7 +160,7 @@ async function saveOffering(e,kind){
  e.preventDefault();
  const title=document.getElementById('oTitle').value.trim(),file=document.getElementById('oImage').files[0];if(!file){notice('Ajoute une photo principale.');return;}const image_url=await uploadMedia(file);if(!image_url)return;const slug=makeSlug(title)+'-'+crypto.randomUUID().slice(0,8);const payload={teacher_id:current.id,kind,title,slug,image_url,stock:document.getElementById('oStock').value===''?null:Number(document.getElementById('oStock').value),description:document.getElementById('oDesc').value.trim(),price:Number(document.getElementById('oPrice').value),operator:document.getElementById('oOperator').value,pay_phone:document.getElementById('oPhone').value.trim(),pay_name:document.getElementById('oPayName').value.trim(),status:'Publié'};
  const {error}=await sb.from('offerings').insert(payload);if(error){notice('Publication impossible : '+error.message);return;}
- notice(kind==='Article'?'Article ajouté avec succès.':'Service ajouté avec succès.',true);await renderDashboard();
+ await renderDashboard();await copyPublicLink('produit',slug);
 }
 async function deleteOffering(id){
  if(!confirm('Supprimer définitivement cette publication ?'))return;
