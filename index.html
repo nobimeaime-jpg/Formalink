@@ -50,9 +50,9 @@ async function showPage(page,role){
 }
 async function renderCourses(){
  const el=document.getElementById('publicCourses');el.innerHTML='<div class="empty">Chargement des formations…</div>';
- const {data,error}=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id').eq('status','Publié').order('created_at',{ascending:false});
+ const {data,error}=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id,slug,poster_url,start_date,end_date,enrollment_deadline').eq('status','Publié').order('created_at',{ascending:false});
  if(error){el.innerHTML='<div class="empty">Impossible de charger les formations pour le moment.</div>';return;}
- el.innerHTML=data.length?data.map(c=>'<article class="card"><span class="tag">'+esc(c.category||'Formation')+'</span><h3>'+esc(c.title)+'</h3><p class="muted">'+esc(c.description||'')+'</p><p class="smalltext muted">Formateur : '+'Formateur'+'</p><div class="price">'+money(c.price)+'</div><p class="smalltext">Frais d’inscription : '+money(c.fee)+'</p><p class="smalltext">Du '+esc(c.start_date||'à préciser')+' au '+esc(c.end_date||'à préciser')+' · Inscriptions jusqu’au '+esc(c.enrollment_deadline||'à préciser')+'</p><button class="btn green" onclick="enroll(\''+c.id+'\')">Voir et s’inscrire</button></article>').join(''):'<div class="empty" style="grid-column:1/-1">Aucune formation publiée pour le moment.</div>';
+ el.innerHTML=data.length?data.map(c=>'<article class="card">'+(c.poster_url?'<img src="'+esc(c.poster_url)+'" style="width:100%;height:180px;object-fit:cover;border-radius:10px">':'')+'<span class="tag">Formation</span><h3>'+esc(c.title)+'</h3><p class="muted">'+esc(c.description||'')+'</p><div class="price">'+money(c.price)+'</div><p class="smalltext">Du '+esc(c.start_date||'à préciser')+' au '+esc(c.end_date||'à préciser')+'</p><a class="btn green" href="/formation/'+encodeURIComponent(c.slug)+'">Voir la formation</a></article>').join(''):'<div class="empty" style="grid-column:1/-1">Aucune formation publiée pour le moment.</div>';
 }
 function renderAuth(mode,role){
  const root=document.getElementById('authContent');
@@ -155,6 +155,6 @@ async function reviewEnroll(enrollId,status){
  const {error}=await sb.from('enrollments').update({status,reviewed_at:new Date().toISOString()}).eq('id',enrollId);if(error){notice(error.message);return;}await renderDashboard();
 }
 sb.auth.onAuthStateChange(async (_event,session)=>{current=session?.user||null;try{if(current){const {data}=await sb.from('profiles').select('*').eq('id',current.id).single();profile=data;}else profile=null;syncNav();}catch(e){console.error(e);}});
-(async()=>{try{await loadProfile();if(current){await showPage('dashboard');}else{await showPage('home');}}catch(e){console.error(e);syncNav();showPage('home');}})();
+(async()=>{try{await loadProfile();if(await renderPublicDetail())return;if(current){await showPage('dashboard');}else{await showPage('home');}}catch(e){console.error(e);syncNav();if(!(await renderPublicDetail()))showPage('home');}})();
 </script>
 </body></html>
