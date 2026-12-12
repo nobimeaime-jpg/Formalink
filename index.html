@@ -98,7 +98,7 @@ function renderAuth(mode,role){
   return;
  }
  if(mode==='login'){
- root.innerHTML='<div class="eyebrow" style="color:var(--g)">Bienvenue</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted"><a href="#" onclick="resendConfirmation();return false">Renvoyer l’e-mail de confirmation</a></p><p class="smalltext muted"><a href="#" onclick="resetPassword();return false">Mot de passe oublié ?</a></p><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
+ root.innerHTML='<div class="eyebrow" style="color:var(--g)">Bienvenue</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted"><a href="#" onclick="resetPassword();return false">Mot de passe oublié ?</a></p><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
  return;
  }
  root.innerHTML='<div class="eyebrow" style="color:var(--g)">Rejoindre FormaKect</div><h2>Créer un espace professionnel</h2><p class="muted">Choisissez votre activité. L’espace apprenant est créé depuis une inscription à une formation.</p><form onsubmit="register(event)"><div class="formGrid"><div class="field"><label>Nom et prénom</label><input id="regName" required maxlength="100" autocomplete="name"></div><div class="field"><label>Type de compte</label><select id="regRole"><option value="Vendeur" '+(role==='Formateur'?'':'selected')+'>Vendeur</option><option value="Formateur" '+(role==='Formateur'?'selected':'')+'>Formateur-vendeur</option></select></div><div class="field"><label>Adresse e-mail</label><input id="regEmail" type="email" required autocomplete="email"></div><div class="field"><label>Téléphone</label><input id="regPhone" type="tel" required autocomplete="tel"></div><div class="field full"><label>Mot de passe (6 caractères minimum)</label><input id="regPass" type="password" minlength="6" required autocomplete="new-password"></div></div><p><button class="btn green" id="registerSubmit">Créer mon espace</button></p></form><p class="smalltext muted">Déjà inscrit ? <a href="#" onclick="showPage(\'login\');return false">Se connecter</a></p>';
@@ -113,7 +113,7 @@ async function register(e){
  if(!session){
   const retry=await sb.auth.signInWithPassword({email,password});
   if(retry.error||!retry.data.session){
-   const msg=retry.error?.message?.toLowerCase().includes('email not confirmed')?'Supabase exige encore la confirmation e-mail. Vérifiez Auth > Providers > Email sur le projet gdhhjphajerrqpscuitl.':'Aucune session créée. Cette adresse possède peut-être déjà un compte : utilisez Connexion ou Mot de passe oublié.';
+   const msg=retry.error?.message?.toLowerCase().includes('email not confirmed')?'Ce compte a été créé avant la désactivation de la confirmation e-mail. La désactivation ne confirme pas rétroactivement les anciens comptes : confirmez-le une fois dans Supabase > Authentication > Users, ou créez un nouveau compte avec une autre adresse.':'Aucune session créée. Cette adresse possède peut-être déjà un compte : utilisez Connexion ou Mot de passe oublié.';
    throw new Error(msg);
   }
   session=retry.data.session;
@@ -127,7 +127,7 @@ async function login(e){
  try{
   const email=document.getElementById('loginEmail').value.trim().toLowerCase(),password=document.getElementById('loginPass').value;
   const {data,error}=await sb.auth.signInWithPassword({email,password});
-  if(error){if(error.message?.toLowerCase().includes('email not confirmed'))throw new Error('Adresse e-mail non confirmée. Ouvrez le message de confirmation reçu.');if(error.message?.toLowerCase().includes('invalid login credentials'))throw new Error('Adresse e-mail ou mot de passe incorrect. Utilisez « Mot de passe oublié » si nécessaire.');throw error;}
+  if(error){if(error.message?.toLowerCase().includes('email not confirmed'))throw new Error('Ce compte a été créé lorsque la confirmation e-mail était active. La désactivation ne confirme pas les anciens comptes. Il faut confirmer ce compte une seule fois dans Supabase > Authentication > Users, ou utiliser une nouvelle adresse pour créer un compte après désactivation.');if(error.message?.toLowerCase().includes('invalid login credentials'))throw new Error('Adresse e-mail ou mot de passe incorrect. Si ce compte a déjà été créé, ne recommencez pas l’inscription : utilisez « Mot de passe oublié » ou vérifiez vos identifiants.');throw error;}
   if(!data.session)throw new Error('Aucune session reçue. Réessayez.');
   current=data.user;await loadProfile();syncNav();await showPage('dashboard');
  }catch(err){notice('Connexion impossible : '+(err.message||'Vérifiez vos identifiants.'));}finally{if(btn)btn.disabled=false;}
@@ -413,7 +413,7 @@ async function submitEnroll(e,cid){
    if(!learnerSession){
     const retry=await sb.auth.signInWithPassword({email,password});
     if(retry.error||!retry.data.session){
-     const msg=retry.error?.message?.toLowerCase().includes('email not confirmed')?'Supabase exige encore la confirmation e-mail. Vérifiez le réglage sur le projet gdhhjphajerrqpscuitl.':'Aucune session apprenant créée. Cette adresse possède peut-être déjà un compte : connectez-vous d’abord, puis inscrivez-vous à la formation.';
+     const msg=retry.error?.message?.toLowerCase().includes('email not confirmed')?'Ce compte apprenant a été créé avant la désactivation de la confirmation e-mail. La désactivation ne confirme pas rétroactivement les anciens comptes : confirmez-le une fois dans Supabase > Authentication > Users, ou utilisez une nouvelle adresse.':'Aucune session apprenant créée. Cette adresse possède peut-être déjà un compte : connectez-vous d’abord, puis inscrivez-vous à la formation.';
      throw new Error(msg);
     }
     learnerSession=retry.data.session;
