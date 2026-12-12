@@ -302,12 +302,15 @@ async function generateLearnerCertificate(enrollment_id){
  }catch(error){notice('Génération impossible : '+(error.message||'Erreur inconnue'));}
 }
 async function saveCertificateTemplate(e){
- e.preventDefault();const course_id=document.getElementById('templateCourseId').value,title=document.getElementById('templateTitle').value.trim(),file=document.getElementById('templateImage').files[0];
+ e.preventDefault();const course_id=document.getElementById('templateCourseId').value,title=document.getElementById('templateTitle').value.trim(),file=document.getElementById('templateImage').files[0],design=document.getElementById('certificateDesign').value;
  const existing=await sb.from('certificate_templates').select('*').eq('teacher_id',current.id).eq('course_id',course_id).maybeSingle();if(existing.error){notice(existing.error.message);return;}
- let sample_url=existing.data?.sample_url||null;if(file){sample_url=await uploadMedia(file);if(!sample_url)return;}
- const payload={teacher_id:current.id,course_id,title,sample_url,background_url:sample_url,text_layout:existing.data?.text_layout||{}};
+ let sample_url=existing.data?.sample_url||null;
+ if(file){if(file.size>12*1024*1024){notice('Le modèle doit faire 12 Mo maximum.');return;}if(file.type!=='application/pdf'&&!['image/jpeg','image/png','image/webp'].includes(file.type)){notice('Formats acceptés : PDF, JPG, PNG ou WEBP.');return;}
+ const ext=file.type==='application/pdf'?'pdf':file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path=current.id+'/certificats/modeles/'+crypto.randomUUID()+'.'+ext;
+ const up=await sb.storage.from('formakect-media').upload(path,file,{upsert:false,contentType:file.type});if(up.error){notice('Envoi du modèle impossible : '+up.error.message);return;}sample_url=sb.storage.from('formakect-media').getPublicUrl(path).data.publicUrl;}
+ const payload={teacher_id:current.id,course_id,title,sample_url,background_url:sample_url,text_layout:{design}};
  const result=existing.data?await sb.from('certificate_templates').update(payload).eq('id',existing.data.id):await sb.from('certificate_templates').insert(payload);
- if(result.error){notice('Modèle non enregistré : '+result.error.message);return;}notice('Modèle d’attestation enregistré.',true);await showTeacherTab('deliberations');
+ if(result.error){notice('Modèle non enregistré : '+result.error.message);return;}notice('Modèle enregistré.',true);await showTeacherTab('deliberations');
 }
 async function issueLearnerCertificate(enrollment_id){
  const {data:e,error}=await sb.from('enrollments').select('id,course_id,guest_name,learner_id,profiles(full_name)').eq('id',enrollment_id).single();if(error)throw error;
