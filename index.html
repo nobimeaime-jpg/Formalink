@@ -43,8 +43,8 @@ async function loadProfile(){
  if(current){
   const {data,error}=await sb.from('profiles').select('*').eq('id',current.id).maybeSingle();
   if(error)throw error;
-  if(!data)throw new Error('Profil non créé. Déconnectez-vous puis réessayez.');
-  profile=data;
+  if(!data){const repaired=await sb.rpc('repair_my_profile');if(repaired.error)throw new Error('Votre compte existe mais son profil est incomplet : '+repaired.error.message);if(!repaired.data)throw new Error('Profil introuvable. Réessayez la création du compte.');profile=Array.isArray(repaired.data)?repaired.data[0]:repaired.data;}
+  else profile=data;
   if(profile.role==='Apprenant'){
    const claim=await sb.from('enrollments').update({learner_id:current.id}).is('learner_id',null).ilike('guest_email',current.email);
    if(claim.error)console.warn('Rattachement des inscriptions :',claim.error.message);
@@ -67,7 +67,7 @@ async function renderCourses(){
 function renderAuth(mode,role){
  const root=document.getElementById('authContent');
  if(mode==='login'){
- root.innerHTML='<div class="eyebrow" style="color:var(--g)">Bienvenue</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
+ root.innerHTML='<div class="eyebrow" style="color:var(--g)">Bienvenue</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted"><a href="#" onclick="resetPassword();return false">Mot de passe oublié ?</a></p><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
  return;
  }
  root.innerHTML='<div class="eyebrow" style="color:var(--g)">Rejoindre FormaKect</div><h2>Créer un espace professionnel</h2><p class="muted">Choisissez votre activité. L’espace apprenant est créé depuis une inscription à une formation.</p><form onsubmit="register(event)"><div class="formGrid"><div class="field"><label>Nom et prénom</label><input id="regName" required maxlength="100" autocomplete="name"></div><div class="field"><label>Type de compte</label><select id="regRole"><option value="Vendeur" '+(role==='Formateur'?'':'selected')+'>Vendeur</option><option value="Formateur" '+(role==='Formateur'?'selected':'')+'>Formateur-vendeur</option></select></div><div class="field"><label>Adresse e-mail</label><input id="regEmail" type="email" required autocomplete="email"></div><div class="field"><label>Téléphone</label><input id="regPhone" type="tel" required autocomplete="tel"></div><div class="field full"><label>Mot de passe (6 caractères minimum)</label><input id="regPass" type="password" minlength="6" required autocomplete="new-password"></div></div><p><button class="btn green" id="registerSubmit">Créer mon espace</button></p></form><p class="smalltext muted">Déjà inscrit ? <a href="#" onclick="showPage(\\'login\\');return false">Se connecter</a></p>';
@@ -76,7 +76,7 @@ async function register(e){
  e.preventDefault();const btn=document.getElementById('registerSubmit');if(btn)btn.disabled=true;
  try{const name=document.getElementById('regName').value.trim(),role=document.getElementById('regRole').value,email=document.getElementById('regEmail').value.trim().toLowerCase(),phone=document.getElementById('regPhone').value.trim(),password=document.getElementById('regPass').value;
  if(password.length<6)throw new Error('Le mot de passe doit contenir au moins 6 caractères.');
- const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,role,phone},emailRedirectTo:window.location.origin}});
+ const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,role,phone},emailRedirectTo:'https://formakect.vercel.app/'}});
  if(error)throw error;if(!data.user)throw new Error('Compte utilisateur non retourné.');
  if(!data.session){notice('Compte créé. Confirmez votre adresse e-mail depuis le message reçu, puis connectez-vous.',true);showPage('login');return;}
  await loadProfile();notice('Votre espace professionnel est créé.',true);await showPage('dashboard');
@@ -84,10 +84,20 @@ async function register(e){
 }
 async function login(e){
  e.preventDefault();const btn=e.submitter;if(btn)btn.disabled=true;
- try{const {data,error}=await sb.auth.signInWithPassword({email:document.getElementById('loginEmail').value.trim().toLowerCase(),password:document.getElementById('loginPass').value});
- if(error)throw error;if(!data.session)throw new Error('Session non créée. Vérifiez la confirmation de votre adresse e-mail.');
- await loadProfile();await showPage('dashboard');
+ try{
+  const email=document.getElementById('loginEmail').value.trim().toLowerCase(),password=document.getElementById('loginPass').value;
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error){if(error.message?.toLowerCase().includes('email not confirmed'))throw new Error('Adresse e-mail non confirmée. Ouvrez le message de confirmation reçu.');if(error.message?.toLowerCase().includes('invalid login credentials'))throw new Error('Adresse e-mail ou mot de passe incorrect. Utilisez « Mot de passe oublié » si nécessaire.');throw error;}
+  if(!data.session)throw new Error('Aucune session reçue. Réessayez.');
+  current=data.user;await loadProfile();syncNav();await showPage('dashboard');
  }catch(err){notice('Connexion impossible : '+(err.message||'Vérifiez vos identifiants.'));}finally{if(btn)btn.disabled=false;}
+}
+async function resetPassword(){
+ const email=document.getElementById('loginEmail')?.value.trim().toLowerCase()||prompt('Saisissez votre adresse e-mail de compte :');
+ if(!email)return;
+ const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://formakect.vercel.app/'});
+ if(error){notice('Envoi impossible : '+error.message);return;}
+ notice('Si cette adresse possède un compte, un lien de réinitialisation vient d’être envoyé. Vérifiez aussi les courriers indésirables.',true);
 }
 async function logout(){await sb.auth.signOut();current=null;profile=null;syncNav();showPage('home');}
 async function renderDashboard(){
@@ -272,7 +282,7 @@ async function reviewEnroll(enrollId,status){
  if(!confirm('Confirmer le statut « '+status+' » ? Vérifiez le dépôt dans votre compte Mobile Money avant de valider.'))return;
  const {error}=await sb.from('enrollments').update({status,reviewed_at:new Date().toISOString()}).eq('id',enrollId);if(error){notice(error.message);return;}await renderDashboard();
 }
-sb.auth.onAuthStateChange((_event,session)=>{current=session?.user||null;if(!current)profile=null;syncNav();});
+sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!current)profile=null;syncNav();if(event==='PASSWORD_RECOVERY'){notice('Vous pouvez maintenant vous reconnecter avec votre nouveau mot de passe après la réinitialisation.');}});
 (async()=>{try{await loadProfile();if(await renderPublicDetail())return;if(current){await showPage('dashboard');}else{await showPage('home');}}catch(e){console.error(e);syncNav();if(!(await renderPublicDetail()))showPage('home');}})();
 </script>
 </body></html>
