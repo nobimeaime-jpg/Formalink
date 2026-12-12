@@ -56,7 +56,7 @@ async function showPage(page,role){
  ['homePage','appPage','authPage'].forEach(x=>document.getElementById(x).classList.add('hidden'));
  if(page==='home'){document.getElementById('homePage').classList.remove('hidden');await renderCourses();}
  if(page==='dashboard'){if(!current){return showPage('login');}document.getElementById('appPage').classList.remove('hidden');await renderDashboard();}
- if(page==='login'||page==='register'){document.getElementById('authPage').classList.remove('hidden');renderAuth(page,role);}
+ if(page==='login'||page==='register'||page==='recover'){document.getElementById('authPage').classList.remove('hidden');renderAuth(page,role);}
 }
 // Expose navigation globally and bind the primary actions explicitly.
 window.showPage = showPage;
@@ -247,7 +247,7 @@ async function placeOrder(e,id){
 }
 
 
-async async function saveTeacherPortfolio(e){
+async function saveTeacherPortfolio(e){
  e.preventDefault();
  const name=document.getElementById('tpName').value.trim(),slug=makeSlug(name)+'-'+current.id.slice(0,6);
  let avatar_url=null;const file=document.getElementById('tpAvatar').files[0];
