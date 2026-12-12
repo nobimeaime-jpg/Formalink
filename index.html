@@ -13,8 +13,8 @@
 <body>
 <header class="header"><div class="wrap nav"><a class="brand" href="#" onclick="showPage('home')">Forma<span>Link</span></a><nav class="navlinks"><a href="#formations">Formations</a><a href="#how">Fonctionnement</a><a href="#" onclick="showPage('dashboard')">Mon espace</a></nav><div class="actions" style="margin:0"><button class="btn outline small" onclick="showPage('login')" id="loginNav">Connexion</button><button class="btn small" onclick="showPage('register')" id="registerNav">Créer un compte</button><button class="btn light small hidden" onclick="logout()" id="logoutNav">Déconnexion</button></div></div></header>
 <main id="homePage">
-<section class="hero"><div class="wrap heroGrid"><div><div class="eyebrow">La formation qui vous rapproche de vos ambitions</div><h1>Apprendre.<br>Transmettre.<br><span style="color:var(--gold)">Évoluer.</span></h1><p>FormaLink connecte les apprenants aux formateurs et aux compétences qui ouvrent de nouvelles possibilités. Découvrez une formation et construisez votre prochain parcours.</p><div class="actions"><a class="btn" href="#formations">Explorer les formations</a><button class="btn outline" onclick="showPage('register')">Devenir membre</button></div></div><aside class="heroPanel"><div><span>Apprenants</span><b>01</b></div><div><span>Formateurs</span><b>02</b></div><div><span>Suivi des inscriptions</span><b>03</b></div><p class="smalltext" style="color:#dce8e0">Une plateforme pensée pour simplifier la formation, de l'inscription au suivi.</p></aside></div></section>
-<section class="section wrap" id="formations"><div class="sectionHead"><div><div class="eyebrow" style="color:var(--g)">Catalogue</div><h2>Découvrez les formations</h2><p class="muted">Choisissez un parcours et consultez les modalités d'inscription.</p></div><button class="btn green" onclick="showPage('register','Formateur')">Publier une formation</button></div><div id="publicCourses" class="grid"></div></section>
+<section class="hero"><div class="wrap heroGrid"><div><div class="eyebrow">La formation qui vous rapproche de vos ambitions</div><h1>Apprendre.<br>Transmettre.<br><span style="color:var(--gold)">Évoluer.</span></h1><p>FormaLink connecte les apprenants aux formateurs et aux compétences qui ouvrent de nouvelles possibilités. Découvrez une formation et construisez votre prochain parcours.</p><div class="actions"><a class="btn" href="#formations">Explorer les formations</a><button class="btn outline" onclick="showPage('register','Vendeur')">Créer mon espace</button></div></div><aside class="heroPanel"><div><span>Formateurs</span><b>01</b></div><div><span>Vendeurs & entrepreneurs</span><b>02</b></div><div><span>Commandes & formations</span><b>03</b></div><p class="smalltext" style="color:#dce8e0">Une plateforme pensée pour simplifier la formation, de l'inscription au suivi.</p></aside></div></section>
+<section class="section wrap" id="formations"><div class="sectionHead"><div><div class="eyebrow" style="color:var(--g)">Catalogue</div><h2>Découvrez les formations</h2><p class="muted">Choisissez un parcours et consultez les modalités d'inscription.</p></div><button class="btn green" onclick="showPage('register','Formateur')">Devenir formateur</button></div><div id="publicCourses" class="grid"></div></section>
 <section class="section wrap" id="how"><div class="eyebrow" style="color:var(--g)">Simple et transparent</div><h2>Comment fonctionne FormaLink ?</h2><div class="grid"><article class="card"><span class="tag">01 · Choisir</span><h3>Trouvez votre formation</h3><p class="muted">Parcourez les formations et contactez le formateur.</p></article><article class="card"><span class="tag">02 · S'inscrire</span><h3>Effectuez le dépôt</h3><p class="muted">Payez directement sur le numéro Mobile Money indiqué par le formateur, puis transmettez la référence de votre transaction.</p></article><article class="card"><span class="tag">03 · Commencer</span><h3>Attendez la validation</h3><p class="muted">Le formateur vérifie le dépôt et valide votre inscription depuis son espace.</p></article></div><div class="notice" style="margin-top:18px"><b>Paiements en ligne automatiques bientôt disponibles.</b> Pour le moment, le paiement se fait par dépôt manuel sur le numéro communiqué par le formateur. FormaLink ne collecte pas directement l'argent.</div></section>
 <section class="section wrap"><div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap"><div><div class="eyebrow" style="color:var(--g)">Espace formateur</div><h2>Partagez votre savoir-faire.</h2><p class="muted">Publiez vos formations, définissez vos frais et vos coordonnées de paiement.</p></div><button class="btn green" onclick="showPage('register','Formateur')">Devenir formateur</button></div></section>
 </main>
@@ -38,8 +38,20 @@ function syncNav(){
 function notice(msg,ok=false){const root=document.getElementById('modalRoot');root.innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div class="modalBox"><button class="close" onclick="closeModal()">×</button><div class="notice '+(ok?'success':'')+'">'+esc(msg)+'</div><p><button class="btn green" onclick="closeModal()">Fermer</button></p></div></div>';}
 function closeModal(){document.getElementById('modalRoot').innerHTML='';}
 async function loadProfile(){
- const {data:{user}} = await sb.auth.getUser(); current=user||null; profile=null;
- if(current){const {data,error}=await sb.from('profiles').select('*').eq('id',current.id).single();if(error) throw error;profile=data;}
+ const {data:{user},error:userError} = await sb.auth.getUser();
+ if(userError)throw userError;
+ current=user||null;profile=null;
+ if(current){
+  let {data,error}=await sb.from('profiles').select('*').eq('id',current.id).maybeSingle();
+  if(error||!data){
+   const ensured=await sb.rpc('ensure_my_profile');
+   if(ensured.error)throw ensured.error;
+   data=ensured.data;
+   if(Array.isArray(data))data=data[0];
+  }
+  if(!data)throw new Error('Profil utilisateur manquant');
+  profile=data;
+ }
  syncNav();
 }
 async function showPage(page,role){
@@ -60,7 +72,7 @@ function renderAuth(mode,role){
  root.innerHTML='<div class="eyebrow" style="color:var(--g)">Bienvenue</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
  return;
  }
- root.innerHTML='<div class="eyebrow" style="color:var(--g)">Rejoindre FormaLink</div><h2>Créer un compte</h2><form onsubmit="register(event)"><div class="formGrid"><div class="field"><label>Nom et prénom</label><input id="regName" required maxlength="100"></div><div class="field"><label>Type de compte</label><select id="regRole"><option '+(role==='Formateur'?'':'selected')+'>Apprenant</option><option '+(role==='Formateur'?'selected':'')+'>Formateur</option></select></div><div class="field"><label>Adresse e-mail</label><input id="regEmail" type="email" required></div><div class="field"><label>Téléphone</label><input id="regPhone" type="tel" required></div><div class="field full"><label>Mot de passe (6 caractères minimum)</label><input id="regPass" type="password" minlength="6" required></div></div><p><button class="btn green">Créer mon compte</button></p></form><p class="smalltext muted">Déjà inscrit ? <a href="#" onclick="showPage(\'login\');return false">Se connecter</a></p>';
+ root.innerHTML='<div class="eyebrow" style="color:var(--g)">Rejoindre FormaLink</div><h2>Créer un compte</h2><form onsubmit="register(event)"><div class="formGrid"><div class="field"><label>Nom et prénom</label><input id="regName" required maxlength="100"></div><div class="field"><label>Type de compte</label><select id="regRole"><option '+(role==='Formateur'?'':'')+(role==='Entrepreneur'||role==='Vendeur'?'':' selected')+'>Vendeur</option><option '+(role==='Formateur'?'selected':'')+'>Formateur</option><option '+(role==='Entrepreneur'?'selected':'')+'>Entrepreneur</option></select><small class="muted">Le compte apprenant se crée depuis une formation après avoir choisi son formateur.</small></div><div class="field"><label>Adresse e-mail</label><input id="regEmail" type="email" required></div><div class="field"><label>Téléphone</label><input id="regPhone" type="tel" required></div><div class="field full"><label>Mot de passe (6 caractères minimum)</label><input id="regPass" type="password" minlength="6" required></div></div><p><button class="btn green">Créer mon compte</button></p></form><p class="smalltext muted">Déjà inscrit ? <a href="#" onclick="showPage(\'login\');return false">Se connecter</a></p>';
 }
 async function register(e){
  e.preventDefault();
@@ -73,7 +85,7 @@ async function register(e){
 async function login(e){
  e.preventDefault();
  const {error}=await sb.auth.signInWithPassword({email:document.getElementById('loginEmail').value.trim().toLowerCase(),password:document.getElementById('loginPass').value});
- if(error){notice('Connexion impossible : vérifiez vos identifiants et la confirmation de votre e-mail.');return;}
+ if(error){notice('Connexion impossible : vérifiez votre e-mail et votre mot de passe. Si votre compte vient d’être créé, confirmez d’abord votre adresse e-mail.');return;}
  try{await loadProfile();await showPage('dashboard');}catch(err){notice('Profil introuvable. Contactez l’administrateur.');}
 }
 async function logout(){await sb.auth.signOut();current=null;profile=null;syncNav();showPage('home');}
@@ -81,7 +93,7 @@ async function renderDashboard(){
  document.getElementById('welcomeTitle').textContent='Bonjour '+profile.full_name;
  document.getElementById('welcomeSub').textContent=profile.role+' · '+current.email;
  const root=document.getElementById('dashboardContent');
- if(profile.role==='Formateur'){await renderTeacher(root);return;}await renderLearner(root);
+ if(profile.role!=='Apprenant'){await renderTeacher(root);return;}await renderLearner(root);
 }
 async function renderTeacher(root){
  const [cr,or]=await Promise.all([
