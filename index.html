@@ -369,10 +369,16 @@ async function createCourse(e){
  const result=editingId?await sb.from('courses').update(c).eq('id',editingId):await sb.from('courses').insert(c);if(result.error){notice('Enregistrement impossible : '+result.error.message);return;}
  window.editingCourseId=null;await renderDashboard();notice(editingId?'Votre formation a été mise à jour.':'Votre formation est publiée. Copiez son lien pour la partager.',true,publicLink('formation',c.slug));
 }
+function learnerPaymentDetails(course){
+ if(!course)return '';
+ const operator=course.operator||'',phone=course.pay_phone||'',holder=course.pay_name||'';
+ if(!operator&&!phone&&!holder)return '<div class="notice">Les coordonnées de paiement ne sont pas encore renseignées par le formateur. Consultez cette page ultérieurement ou contactez-le.</div>';
+ return '<div class="panel" style="margin-top:12px"><h4>Coordonnées de paiement du formateur</h4><p><b>Opérateur :</b> '+esc(operator||'Non précisé')+'</p><p><b>Numéro :</b> '+esc(phone||'Non renseigné')+'</p><p><b>Nom du titulaire :</b> '+esc(holder||'Non renseigné')+'</p><p class="muted smalltext">Effectuez le paiement uniquement sur ces coordonnées, puis transmettez la référence de transaction au formateur si elle vous est demandée.</p></div>';
+}
 async function renderLearner(root){
- const {data:my=[],error}=await sb.from('enrollments').select('*,courses(title,fee)').eq('learner_id',current.id).order('created_at',{ascending:false});
+ const {data:my=[],error}=await sb.from('enrollments').select('*,courses(title,fee,operator,pay_phone,pay_name)').eq('learner_id',current.id).order('created_at',{ascending:false});
  if(error){root.innerHTML='<div class="notice dangerNote">Impossible de charger vos inscriptions.</div>';return;}
- root.innerHTML='<div class="statrow"><div class="stat"><span class="muted smalltext">Mes inscriptions</span><b>'+my.length+'</b></div><div class="stat"><span class="muted smalltext">Validées</span><b>'+my.filter(e=>e.status==='Validée').length+'</b></div><div class="stat"><span class="muted smalltext">À vérifier</span><b>'+my.filter(e=>e.status==='À vérifier').length+'</b></div></div><div class="panel"><h3>Mes inscriptions</h3>'+(my.length?my.map(e=>'<div class="card" style="margin:10px 0"><div class="right"><span class="pill '+(e.status==='Validée'?'ok':e.status==='Refusée'?'no':'pending')+'">'+esc(e.status)+'</span></div><h3>'+esc(e.courses?.title||'Formation')+'</h3><p class="muted smalltext">Frais d’inscription : '+money(e.courses?.fee)+' · Dépôt : '+esc(e.reference)+'</p></div>').join(''):'<div class="empty">Vous n’avez aucune inscription.</div>')+'</div><button class="btn green" onclick="showPage(\'home\')">Parcourir les formations</button>';
+ root.innerHTML='<div class="statrow"><div class="stat"><span class="muted smalltext">Mes inscriptions</span><b>'+my.length+'</b></div><div class="stat"><span class="muted smalltext">Validées</span><b>'+my.filter(e=>e.status==='Validée').length+'</b></div><div class="stat"><span class="muted smalltext">À vérifier</span><b>'+my.filter(e=>e.status==='À vérifier').length+'</b></div></div><div class="panel"><h3>Mes inscriptions</h3>'+(my.length?my.map(e=>'<div class="card" style="margin:10px 0"><div class="right"><span class="pill '+(e.status==='Validée'?'ok':e.status==='Refusée'?'no':'pending')+'">'+esc(e.status)+'</span></div><h3>'+esc(e.courses?.title||'Formation')+'</h3><p class="muted smalltext">Frais d’inscription : '+money(e.courses?.fee)+' · Dépôt : '+esc(e.reference||'En attente')+'</p>'+(e.status==='À vérifier'?learnerPaymentDetails(e.courses):'')+'</div>').join(''):'<div class="empty">Vous n’avez aucune inscription.</div>')+'</div><button class="btn green" onclick="showPage(\'home\')">Parcourir les formations</button>';
 }
 async function enroll(courseId){
  const {data:c,error}=await sb.from('courses').select('*').eq('id',courseId).eq('status','Publié').single();
@@ -396,9 +402,10 @@ async function submitEnroll(e,cid){
    if(signup.error)throw signup.error;if(!signup.data.user)throw new Error('Création du compte apprenant impossible.');
    if(signup.data.session){learnerId=signup.data.user.id;await loadProfile();}
   }
-  const payload={course_id:cid,learner_id:learnerId,guest_name:name,guest_phone:phone,guest_email:email,reference:document.getElementById('eRef').value.trim()||null,note:document.getElementById('eNote').value.trim(),payment_method:'À confirmer auprès du formateur',status:'À vérifier'};
+  const payload={course_id:cid,learner_id:learnerId,guest_name:name,guest_phone:phone,guest_email:email,reference:document.getElementById('eRef').value.trim()||null,note:document.getElementById('eNote').value.trim(),payment_method:'Paiement manuel auprès du formateur',status:'À vérifier'};
   const {error}=await sb.from('enrollments').insert(payload);if(error)throw error;
-  document.getElementById('homePage').innerHTML='<section class="section wrap"><div class="panel"><h2>Inscription envoyée !</h2><p>Votre demande est enregistrée auprès du formateur.</p><p>Votre espace apprenant est créé. Si une confirmation d’e-mail est demandée, ouvrez le message reçu puis connectez-vous avec votre adresse et votre mot de passe pour retrouver cette inscription.</p><a class="btn green" href="/">Retour à FormaKect</a></div></section>';
+  const {data:course}=await sb.from('courses').select('title,fee,operator,pay_phone,pay_name').eq('id',cid).single();
+  document.getElementById('homePage').innerHTML='<section class="section wrap"><div class="panel"><h2>Inscription envoyée !</h2><p>Votre demande est enregistrée. Retrouvez cette formation dans votre espace apprenant après connexion.</p><p><b>Formation :</b> '+esc(course?.title||'')+'</p><p><b>Frais d’inscription :</b> '+money(course?.fee)+'</p>'+learnerPaymentDetails(course)+'<p>Après avoir effectué le paiement, conservez la référence de transaction. Le formateur vérifiera votre inscription.</p><a class="btn green" href="/" onclick="event.preventDefault();showPage(\'login\')">Me connecter à mon espace apprenant</a></div></section>';
  }catch(err){notice('Inscription non envoyée : '+(err.message||'Erreur inconnue'));}
  finally{if(submit)submit.disabled=false;}
 }
