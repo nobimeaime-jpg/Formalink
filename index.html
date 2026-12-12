@@ -50,9 +50,9 @@ async function showPage(page,role){
 }
 async function renderCourses(){
  const el=document.getElementById('publicCourses');el.innerHTML='<div class="empty">Chargement des formations…</div>';
- const {data,error}=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id,profiles(full_name)').eq('status','Publié').order('created_at',{ascending:false});
+ const {data,error}=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id').eq('status','Publié').order('created_at',{ascending:false});
  if(error){el.innerHTML='<div class="empty">Impossible de charger les formations pour le moment.</div>';return;}
- el.innerHTML=data.length?data.map(c=>'<article class="card"><span class="tag">'+esc(c.category||'Formation')+'</span><h3>'+esc(c.title)+'</h3><p class="muted">'+esc(c.description||'')+'</p><p class="smalltext muted">Formateur : '+esc(c.profiles?.full_name||'Formateur')+'</p><div class="price">'+money(c.price)+'</div><p class="smalltext">Frais d’inscription : '+money(c.fee)+'</p><button class="btn green" onclick="enroll(\''+c.id+'\')">Voir et s’inscrire</button></article>').join(''):'<div class="empty" style="grid-column:1/-1">Aucune formation publiée pour le moment.</div>';
+ el.innerHTML=data.length?data.map(c=>'<article class="card"><span class="tag">'+esc(c.category||'Formation')+'</span><h3>'+esc(c.title)+'</h3><p class="muted">'+esc(c.description||'')+'</p><p class="smalltext muted">Formateur : '+'Formateur'+'</p><div class="price">'+money(c.price)+'</div><p class="smalltext">Frais d’inscription : '+money(c.fee)+'</p><button class="btn green" onclick="enroll(\''+c.id+'\')">Voir et s’inscrire</button></article>').join(''):'<div class="empty" style="grid-column:1/-1">Aucune formation publiée pour le moment.</div>';
 }
 function renderAuth(mode,role){
  const root=document.getElementById('authContent');
