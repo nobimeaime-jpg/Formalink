@@ -22,8 +22,30 @@
 <div id="modalRoot"></div>
 <footer class="footer"><div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap"><div><a class="brand" href="#">Forma<span>Kect</span></a><p>Apprendre, transmettre, évoluer.</p></div><div><b>Information paiement</b><p class="smalltext">Les dépôts sont effectués directement auprès du formateur. Vérifiez toujours le nom du bénéficiaire avant d'envoyer l'argent.</p><small>© 2026 FormaKect. Tous droits réservés.</small></div></div></footer>
 
+<script>
+/* Navigation de secours : les boutons Connexion/Inscription restent visibles
+   même si le SDK d'authentification externe ne se charge pas. */
+window.showPage = window.showPage || function(page){
+ const home=document.getElementById('homePage'),app=document.getElementById('appPage'),auth=document.getElementById('authPage'),root=document.getElementById('authContent');
+ [home,app,auth].forEach(el=>el&&el.classList.add('hidden'));
+ if(page==='login'||page==='register'){
+  if(auth)auth.classList.remove('hidden');
+  if(root)root.innerHTML='<div class="eyebrow" style="color:var(--g)">FormaKect</div><h2>'+(page==='login'?'Connexion':'Créer un compte')+'</h2><div class="notice dangerNote">Le module de connexion ne s’est pas chargé. Rechargez la page avec une connexion Internet active. Si le problème persiste, contactez le support.</div>';
+ }else if(page==='home'&&home){home.classList.remove('hidden');}
+ else if(page==='dashboard'&&auth&&root){auth.classList.remove('hidden');root.innerHTML='<div class="notice">Connectez-vous pour accéder à votre espace.</div>';}
+};
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0"></script>
 <script>
+if(!window.supabase||typeof window.supabase.createClient!=='function'){
+ document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.57.0/dist/umd/supabase.js"><\\/script>');
+}
+</script>
+<script>
+if(!window.supabase||typeof window.supabase.createClient!=='function'){
+ console.error('FormaKect: SDK Supabase indisponible depuis les deux CDN.');
+ throw new Error('SDK Supabase non chargé');
+}
 const sb = window.supabase.createClient("https://gdhhjphajerrqpscuitl.supabase.co", "sb_publishable_ok37McAieop-ePCNGlkIeA_5QFl8lab");
 let current = null;
 let profile = null;
