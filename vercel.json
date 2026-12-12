@@ -1,16 +1,16 @@
 {
   "rewrites": [
     {
-      "source": "/formateur/:slug",
-      "destination": "/?formateur=:slug"
+      "source": "/formation/:slug",
+      "destination": "/api/share?kind=formation&slug=:slug"
     },
     {
       "source": "/produit/:slug",
-      "destination": "/?produit=:slug"
+      "destination": "/api/share?kind=produit&slug=:slug"
     },
     {
-      "source": "/formation/:slug",
-      "destination": "/?formation=:slug"
+      "source": "/formateur/:slug",
+      "destination": "/api/share?kind=formateur&slug=:slug"
     }
   ],
   "headers": [
