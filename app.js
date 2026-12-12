@@ -12,9 +12,16 @@ function notice(msg,ok=false,copyUrl=null){const root=document.getElementById('m
 async function copyNoticeUrl(url){try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(url);else{const f=document.createElement('textarea');f.value=url;f.style.position='fixed';f.style.opacity='0';document.body.appendChild(f);f.select();const ok=document.execCommand('copy');f.remove();if(!ok)throw new Error('copy');}closeModal();notice('Lien copié. Vous pouvez le partager.',true);}catch(e){closeModal();notice('Copie impossible. Voici le lien : '+url,true);}}
 function closeModal(){document.getElementById('modalRoot').innerHTML='';}
 async function loadProfile(){
- const {data:{user},error:userError}=await sb.auth.getUser();
- if(userError)throw userError;
- current=user||null;profile=null;
+ // Une visite publique ou une page de connexion ne possède pas encore de session.
+ // Ne pas appeler getUser() dans ce cas : Supabase renvoie AuthSessionMissingError.
+ const {data:{session},error:sessionError}=await sb.auth.getSession();
+ if(sessionError)throw sessionError;
+ if(!session?.user){
+  current=null;profile=null;syncNav();
+  return null;
+ }
+ const user=session.user;
+ current=user;profile=null;
  if(current){
   const {data,error}=await sb.from('profiles').select('*').eq('id',current.id).maybeSingle();
   if(error)throw error;
