@@ -276,11 +276,22 @@ async function saveTeacherPortfolio(e){
 }
 
 async function updateOrder(id,status){const {error}=await sb.from('orders').update({status}).eq('id',id);if(error){notice('Mise à jour impossible : '+error.message);return;}await renderDashboard();}
+async function editOffering(id){
+ const item=(window.teacherData?.offers||[]).find(x=>x.id===id);if(!item)return;
+ window.editingOfferingId=id;showTeacherTab(item.kind==='Article'?'articles':'services');
+ setTimeout(()=>{const panel=document.getElementById('createOfferingPanel');if(panel)panel.hidden=false;document.getElementById('oTitle').value=item.title||'';document.getElementById('oDesc').value=item.description||'';document.getElementById('oPrice').value=item.price??'';document.getElementById('oOldPrice').value=item.old_price??'';document.getElementById('oStock').value=item.stock??'';document.getElementById('oImage').required=false;const btn=document.querySelector('#createOfferingForm button[type="submit"],#createOfferingForm button:not([type])');if(btn)btn.textContent='Enregistrer les modifications';document.getElementById('createOfferingPanel')?.scrollIntoView({behavior:'smooth',block:'start'});},0);
+}
 async function saveOffering(e,kind){
  e.preventDefault();
- const title=document.getElementById('oTitle').value.trim(),files=Array.from(document.getElementById('oImage').files||[]);if(!files.length){notice('Ajoute au moins une photo.');return;}if(files.length>8){notice('Maximum 8 photos par produit.');return;}const image_urls=[];for(const file of files){const url=await uploadMedia(file);if(!url)return;image_urls.push(url);}const image_url=image_urls[0],slug=makeSlug(title)+'-'+crypto.randomUUID().slice(0,8);const payload={teacher_id:current.id,kind,title,slug,image_url,image_urls,old_price:document.getElementById('oOldPrice').value===''?null:Number(document.getElementById('oOldPrice').value),stock:document.getElementById('oStock').value===''?null:Number(document.getElementById('oStock').value),description:document.getElementById('oDesc').value.trim(),price:Number(document.getElementById('oPrice').value),status:'Publié'};
- const {error}=await sb.from('offerings').insert(payload);if(error){notice('Publication impossible : '+error.message);return;}
- await renderDashboard();notice('Votre publication est en ligne. Copiez son lien pour la partager.',true,publicLink('produit',slug));
+ const title=document.getElementById('oTitle').value.trim(),files=Array.from(document.getElementById('oImage').files||[]),editingId=window.editingOfferingId||null,existing=editingId?(window.teacherData?.offers||[]).find(x=>x.id===editingId):null;
+ if(!files.length&&!existing){notice('Ajoute au moins une photo.');return;}if(files.length>8){notice('Maximum 8 photos par produit.');return;}
+ let image_urls=existing?.image_urls?.length?existing.image_urls:(existing?.image_url?[existing.image_url]:[]);
+ if(files.length){image_urls=[];for(const file of files){const url=await uploadMedia(file);if(!url)return;image_urls.push(url);}}
+ const slug=existing?.slug||makeSlug(title)+'-'+crypto.randomUUID().slice(0,8);
+ const payload={teacher_id:current.id,kind,title,slug,image_url:image_urls[0]||null,image_urls,old_price:document.getElementById('oOldPrice').value===''?null:Number(document.getElementById('oOldPrice').value),stock:document.getElementById('oStock').value===''?null:Number(document.getElementById('oStock').value),description:document.getElementById('oDesc').value.trim(),price:Number(document.getElementById('oPrice').value),status:existing?.status||'Publié'};
+ const result=editingId?await sb.from('offerings').update(payload).eq('id',editingId):await sb.from('offerings').insert(payload);
+ if(result.error){notice('Enregistrement impossible : '+result.error.message);return;}
+ window.editingOfferingId=null;await renderDashboard();notice(editingId?'Votre fiche produit a été mise à jour.':'Votre publication est en ligne. Copiez son lien pour la partager.',true,publicLink('produit',slug));
 }
 async function deleteOffering(id){
  if(!confirm('Supprimer définitivement cette publication ?'))return;
@@ -290,18 +301,25 @@ async function deleteCourse(id){
  if(!confirm('Supprimer cette formation et ses demandes d’inscription ?'))return;
  const {error}=await sb.from('courses').delete().eq('id',id);if(error){notice(error.message);return;}await renderDashboard();
 }
+async function editCourse(id){
+ const item=(window.teacherData?.courses||[]).find(x=>x.id===id);if(!item)return;
+ window.editingCourseId=id;showTeacherTab('formations');
+ setTimeout(()=>{const panel=document.getElementById('createCoursePanel');if(panel)panel.hidden=false;document.getElementById('cTitle').value=item.title||'';document.getElementById('cDesc').value=item.description||'';document.getElementById('cStart').value=item.start_date||'';document.getElementById('cEnd').value=item.end_date||'';document.getElementById('cDeadline').value=item.enrollment_deadline||'';document.getElementById('cPrice').value=item.price??'';document.getElementById('cFee').value=item.fee??'';document.getElementById('cOperator').value=item.operator||'MTN MoMo';document.getElementById('cPayPhone').value=item.pay_phone||'';document.getElementById('cPayName').value=item.pay_name||'';document.getElementById('cPoster').required=false;const btn=document.querySelector('#createCourseForm button[type="submit"],#createCourseForm button:not([type])');if(btn)btn.textContent='Enregistrer les modifications';document.getElementById('createCoursePanel')?.scrollIntoView({behavior:'smooth',block:'start'});},0);
+}
 async function createCourse(e){
  e.preventDefault();
+ const editingId=window.editingCourseId||null,existing=editingId?(window.teacherData?.courses||[]).find(x=>x.id===editingId):null;
  const title=document.getElementById('cTitle').value.trim();
  const startDate=document.getElementById('cStart').value.trim(),endDate=document.getElementById('cEnd').value.trim(),deadline=document.getElementById('cDeadline').value.trim();
  if(!title){notice('Ajoute le titre de la formation.');return;}
  if(!startDate||!endDate||!deadline){notice('Renseigne les trois dates : début, fin et clôture des inscriptions.');return;}
  if(endDate<startDate||deadline>startDate){notice('Vérifie les dates : la fin doit suivre le début et les inscriptions doivent se terminer au plus tard au début de la formation.');return;}
- const file=document.getElementById('cPoster').files[0];if(!file){notice('Ajoute l’affiche de la formation.');return;}
- const poster_url=await uploadMedia(file);if(!poster_url)return;
- const c={teacher_id:current.id,title,slug:makeSlug(title)+'-'+crypto.randomUUID().slice(0,8),poster_url,category:'Générale',start_date:startDate||null,end_date:endDate||null,enrollment_deadline:deadline||null,description:document.getElementById('cDesc').value.trim(),price:Number(document.getElementById('cPrice').value),fee:Number(document.getElementById('cFee').value),operator:document.getElementById('cOperator').value,pay_phone:document.getElementById('cPayPhone').value.trim(),pay_name:document.getElementById('cPayName').value.trim(),status:'Publié'};
+ const file=document.getElementById('cPoster').files[0];if(!file&&!existing){notice('Ajoute l’affiche de la formation.');return;}
+ const poster_url=file?await uploadMedia(file):existing.poster_url;if(!poster_url)return;
+ const c={teacher_id:current.id,title,slug:existing?.slug||makeSlug(title)+'-'+crypto.randomUUID().slice(0,8),poster_url,category:existing?.category||'Générale',start_date:startDate,end_date:endDate,enrollment_deadline:deadline,description:document.getElementById('cDesc').value.trim(),price:Number(document.getElementById('cPrice').value),fee:Number(document.getElementById('cFee').value),operator:document.getElementById('cOperator').value,pay_phone:document.getElementById('cPayPhone').value.trim(),pay_name:document.getElementById('cPayName').value.trim(),status:existing?.status||'Publié'};
  if(c.fee>c.price){notice('Les frais d’inscription ne peuvent pas dépasser le prix total.');return;}
- const {error}=await sb.from('courses').insert(c);if(error){notice(error.message);return;}await renderDashboard();notice('Votre formation est publiée. Copiez son lien pour la partager.',true,publicLink('formation',c.slug));
+ const result=editingId?await sb.from('courses').update(c).eq('id',editingId):await sb.from('courses').insert(c);if(result.error){notice('Enregistrement impossible : '+result.error.message);return;}
+ window.editingCourseId=null;await renderDashboard();notice(editingId?'Votre formation a été mise à jour.':'Votre formation est publiée. Copiez son lien pour la partager.',true,publicLink('formation',c.slug));
 }
 async function renderLearner(root){
  const {data:my=[],error}=await sb.from('enrollments').select('*,courses(title,fee)').eq('learner_id',current.id).order('created_at',{ascending:false});
