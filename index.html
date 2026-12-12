@@ -114,6 +114,40 @@ function showTeacherTab(tab){
  root.innerHTML='<div class="panel"><h3>Mes apprenants et inscriptions</h3><div class="statrow"><div class="stat">En attente <b>'+enrs.filter(e=>e.status==='À vérifier').length+'</b></div><div class="stat">Validées <b>'+enrs.filter(e=>e.status==='Validée').length+'</b></div><div class="stat">Refusées <b>'+enrs.filter(e=>e.status==='Refusée').length+'</b></div></div>'+(enrs.length?'<div class="tableWrap"><table><thead><tr><th>Apprenant</th><th>Formation</th><th>Référence de paiement</th><th>Statut</th><th>Action</th></tr></thead><tbody>'+enrs.map(e=>{const c=d.courses.find(x=>x.id===e.course_id);return '<tr><td>'+esc(e.profiles?.full_name||'Apprenant')+'<br>'+esc(e.profiles?.phone||'')+'</td><td>'+esc(c?.title||'')+'</td><td>'+esc(e.reference)+'<br>'+esc(e.note||'')+'</td><td><span class="pill">'+esc(e.status)+'</span></td><td>'+(e.status==='À vérifier'?'<button class="btn green small" onclick="reviewEnroll(\''+e.id+'\',\'Validée\')">Valider</button> <button class="btn danger small" onclick="reviewEnroll(\''+e.id+'\',\'Refusée\')">Refuser</button>':'—')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Aucune inscription pour le moment.</div>')+'</div>';
  }
 }
+
+function makeSlug(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'publication';}
+async function uploadMedia(file){
+ if(!file||file.size>5*1024*1024){notice('Choisis une image de 5 Mo maximum.');return null;}
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){notice('Format accepté : JPG, PNG ou WEBP.');return null;}
+ const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg',path=current.id+'/'+crypto.randomUUID()+'.'+ext;
+ const {error}=await sb.storage.from('formalink-media').upload(path,file,{upsert:false,contentType:file.type});
+ if(error){notice('Envoi de la photo impossible : '+error.message);return null;}
+ return sb.storage.from('formalink-media').getPublicUrl(path).data.publicUrl;
+}
+function publicLink(kind,slug){return window.location.origin+'/'+(kind==='produit'?'produit/':'formation/')+encodeURIComponent(slug);}
+async function copyPublicLink(kind,slug){const url=publicLink(kind,slug);try{await navigator.clipboard.writeText(url);notice('Lien copié. Partage-le sur TikTok, WhatsApp ou Facebook.',true);}catch(e){notice('Copie impossible. Voici le lien : '+url,true);}}
+async function renderPublicDetail(){
+ const params=new URLSearchParams(location.search),productSlug=params.get('produit'),courseSlug=params.get('formation');
+ if(!productSlug&&!courseSlug)return false;
+ const kind=productSlug?'produit':'formation',slug=productSlug||courseSlug,root=document.getElementById('homePage');
+ root.innerHTML='<section class="section wrap"><div class="empty">Chargement de la fiche…</div></section>';
+ if(kind==='produit'){
+  const {data:p,error}=await sb.from('offerings').select('*').eq('slug',slug).eq('status','Publié').single();
+  if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Cette fiche n’est plus disponible.</div><a href="/">Retour à FormaLink</a></section>';return true;}
+  root.innerHTML='<section class="section wrap"><p><a href="/">← Retour à FormaLink</a></p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start"><div>'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.title)+'" style="width:100%;border-radius:18px;object-fit:cover;max-height:520px">':'')+'</div><div class="panel"><span class="tag">'+esc(p.kind)+'</span><h1>'+esc(p.title)+'</h1><div class="price">'+money(p.price)+'</div><p>'+esc(p.description)+'</p>'+(p.stock!==null?'<p>Disponibilité : '+(p.stock>0?p.stock+' disponible(s)':'Rupture de stock')+'</p>':'')+'<p class="smalltext">Paiement : '+esc(p.operator)+' · '+esc(p.pay_phone)+' · '+esc(p.pay_name)+'</p><h3>Commander</h3><form onsubmit="placeOrder(event,\\''+p.id+'\\')"><div class="field"><label>Votre nom</label><input id="buyerName" required></div><div class="field"><label>Votre téléphone</label><input id="buyerPhone" type="tel" required></div><div class="field"><label>Quantité</label><input id="buyerQty" type="number" min="1" max="'+(p.stock===null?9999:p.stock)+'" value="1" required></div><div class="field"><label>Message</label><textarea id="buyerMessage"></textarea></div><button class="btn green">Envoyer ma commande</button></form><p class="smalltext muted">Le vendeur vous contactera pour confirmer la commande et le paiement.</p></div></div></section>';
+ }else{
+  const {data:c,error}=await sb.from('courses').select('*').eq('slug',slug).eq('status','Publié').single();
+  if(error||!c){root.innerHTML='<section class="section wrap"><div class="empty">Cette formation n’est plus disponible.</div><a href="/">Retour à FormaLink</a></section>';return true;}
+  root.innerHTML='<section class="section wrap"><p><a href="/">← Retour à FormaLink</a></p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start"><div>'+(c.poster_url?'<img src="'+esc(c.poster_url)+'" alt="Affiche '+esc(c.title)+'" style="width:100%;border-radius:18px;object-fit:cover">':'')+'</div><div class="panel"><span class="tag">Formation</span><h1>'+esc(c.title)+'</h1><p>'+esc(c.description)+'</p><div class="price">'+money(c.price)+'</div><p>Frais d’inscription : '+money(c.fee)+'</p><p>Du '+esc(c.start_date||'')+' au '+esc(c.end_date||'')+'</p><p>Inscriptions jusqu’au '+esc(c.enrollment_deadline||'')+'</p><button class="btn green" onclick="enroll(\\''+c.id+'\\')">S’inscrire à cette formation</button></div></div></section>';
+ }
+ return true;
+}
+async function placeOrder(e,id){
+ e.preventDefault();const payload={offering_id:id,buyer_name:document.getElementById('buyerName').value.trim(),buyer_phone:document.getElementById('buyerPhone').value.trim(),quantity:Number(document.getElementById('buyerQty').value),message:document.getElementById('buyerMessage').value.trim()};
+ const {error}=await sb.from('orders').insert(payload);if(error){notice('Commande non envoyée : '+error.message);return;}
+ notice('Commande envoyée ! Le vendeur vous contactera.',true);e.target.reset();
+}
+
 async function saveOffering(e,kind){
  e.preventDefault();
  const title=document.getElementById('oTitle').value.trim(),file=document.getElementById('oImage').files[0];if(!file){notice('Ajoute une photo principale.');return;}const image_url=await uploadMedia(file);if(!image_url)return;const slug=makeSlug(title)+'-'+crypto.randomUUID().slice(0,8);const payload={teacher_id:current.id,kind,title,slug,image_url,stock:document.getElementById('oStock').value===''?null:Number(document.getElementById('oStock').value),description:document.getElementById('oDesc').value.trim(),price:Number(document.getElementById('oPrice').value),operator:document.getElementById('oOperator').value,pay_phone:document.getElementById('oPhone').value.trim(),pay_name:document.getElementById('oPayName').value.trim(),status:'Publié'};
