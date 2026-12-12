@@ -50,7 +50,7 @@ function openAuthScreen(mode, role){
  }
  window.scrollTo({top:0,behavior:'instant'});
 }
-document.addEventListener('DOMContentLoaded',()=>{
+function bindAuthNavigation(){
  const login=document.getElementById('loginNav');
  const register=document.getElementById('registerNav');
  if(login)login.addEventListener('click',event=>{event.preventDefault();openAuthScreen('login');});
@@ -58,7 +58,9 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.querySelectorAll('[data-open-auth]').forEach(el=>el.addEventListener('click',event=>{
   event.preventDefault();openAuthScreen(el.dataset.openAuth,el.dataset.role||undefined);
  }));
-});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindAuthNavigation,{once:true});
+else bindAuthNavigation();
 async function renderCourses(){
  const el=document.getElementById('publicCourses');el.innerHTML='<div class="empty">Chargement des formations…</div>';
  const {data,error}=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id,slug,poster_url,start_date,end_date,enrollment_deadline').eq('status','Publié').order('created_at',{ascending:false});
