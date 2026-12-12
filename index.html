@@ -186,7 +186,7 @@ async function renderPublicDetail(){
   const {data:c,error}=await sb.from('courses').select('*').eq('slug',slug).eq('status','Publié').single();
   if(error||!c){root.innerHTML='<section class="section wrap"><div class="empty">Cette formation n’est plus disponible.</div><a href="/">Retour à FormaLink</a></section>';return true;}
   const closed=c.enrollment_deadline&&new Date(c.enrollment_deadline+'T23:59:59')<new Date();
-  root.innerHTML='<section class="section wrap"><p><a href="/">← Retour à FormaLink</a></p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start"><div>'+(c.poster_url?'<img src="'+esc(c.poster_url)+'" alt="Affiche '+esc(c.title)+'" style="width:100%;border-radius:18px;object-fit:cover">':'')+'</div><div class="panel"><span class="tag">Formation</span><h1>'+esc(c.title)+'</h1><p>'+esc(c.description)+'</p><div class="price">'+money(c.price)+'</div><p>Frais d’inscription : '+money(c.fee)+'</p><p>Du '+esc(c.start_date||'')+' au '+esc(c.end_date||'')+'</p><p>Inscriptions jusqu’au '+esc(c.enrollment_deadline||'')+'</p>'+(closed?'<div class="notice dangerNote">Les inscriptions sont clôturées.</div>':'<h3>Inscription directe</h3><p class="smalltext">Remplissez ce formulaire ici, sans quitter cette page.</p><form onsubmit="submitEnroll(event,\''+c.id+'\')"><div class="field"><label>Nom complet</label><input id="eName" required></div><div class="field"><label>Téléphone</label><input id="ePhone" type="tel" required></div><div class="field"><label>Email (facultatif)</label><input id="eEmail" type="email"></div><div class="field"><label>Mode de paiement des frais</label><select id="ePayment"><option value="Paiement auprès du formateur">Paiement auprès du formateur</option><option value="Mobile Money">Mobile Money</option></select></div><div class="field"><label>Référence de transaction (si déjà payé)</label><input id="eRef" placeholder="Facultatif"></div><div class="field"><label>Message (facultatif)</label><textarea id="eNote"></textarea></div><button class="btn green">Envoyer mon inscription</button></form>')+'</div></div></section>';
+  root.innerHTML='<section class="section wrap"><p><a href="/">← Retour à FormaLink</a></p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start"><div>'+(c.poster_url?'<img src="'+esc(c.poster_url)+'" alt="Affiche '+esc(c.title)+'" style="width:100%;border-radius:18px;object-fit:cover">':'')+'</div><div class="panel"><span class="tag">Formation</span><h1>'+esc(c.title)+'</h1><p>'+esc(c.description)+'</p><div class="price">'+money(c.price)+'</div><p>Frais d’inscription : '+money(c.fee)+'</p><p>Du '+esc(c.start_date||'')+' au '+esc(c.end_date||'')+'</p><p>Inscriptions jusqu’au '+esc(c.enrollment_deadline||'')+'</p>'+(closed?'<div class="notice dangerNote">Les inscriptions sont clôturées.</div>':'<h3>Inscription directe</h3><p class="smalltext">Remplissez ce formulaire ici, sans quitter cette page.</p><form onsubmit="submitEnroll(event,\''+c.id+'\')"><div class="field"><label>Nom complet</label><input id="eName" required></div><div class="field"><label>Téléphone</label><input id="ePhone" type="tel" required></div><div class="field"><label>Email</label><input id="eEmail" type="email" required autocomplete="email"></div>${!current?'<div class="field"><label>Créer votre mot de passe (6 caractères minimum)</label><input id="ePassword" type="password" minlength="6" required autocomplete="new-password"></div>':''}<div class="field"><label>Référence de transaction (si déjà payé)</label><input id="eRef" placeholder="Facultatif"></div><div class="field"><label>Message (facultatif)</label><textarea id="eNote"></textarea></div><button class="btn green">Envoyer mon inscription</button></form>')+'</div></div></section>';
  }
  return true;
 }
@@ -249,11 +249,22 @@ async function enroll(courseId){
  root.querySelector('.section')?.appendChild(panel);panel.scrollIntoView({behavior:'smooth',block:'center'});
 }
 async function submitEnroll(e,cid){
- e.preventDefault();
- const payload={course_id:cid,learner_id:current&&profile?.role==='Apprenant'?current.id:null,guest_name:document.getElementById('eName').value.trim(),guest_phone:document.getElementById('ePhone').value.trim(),guest_email:document.getElementById('eEmail').value.trim()||null,reference:document.getElementById('eRef').value.trim()||null,note:document.getElementById('eNote').value.trim(),payment_method:document.getElementById('ePayment').value,status:'À vérifier'};
- const {error}=await sb.from('enrollments').insert(payload);
- if(error){notice(error.code==='23505'?'Vous avez déjà une inscription pour cette formation.':'Inscription non envoyée : '+error.message);return;}
- document.getElementById('homePage').innerHTML='<section class="section wrap"><div class="panel"><h2>Inscription envoyée !</h2><p>Votre demande est enregistrée. Le formateur vous contactera pour confirmer votre place et les modalités de paiement.</p><a class="btn green" href="/">Retour à FormaLink</a></div></section>';
+ e.preventDefault();const submit=e.submitter;if(submit)submit.disabled=true;
+ try{
+  const name=document.getElementById('eName').value.trim(),phone=document.getElementById('ePhone').value.trim(),email=document.getElementById('eEmail').value.trim().toLowerCase(),password=document.getElementById('ePassword')?.value;
+  let learnerId=current&&profile?.role==='Apprenant'?current.id:null;
+  if(current&&profile?.role!=='Apprenant')throw new Error('Utilisez votre adresse personnelle pour l’espace apprenant, distincte de votre compte professionnel.');
+  if(!current){
+   if(!password||password.length<6)throw new Error('Choisissez un mot de passe de 6 caractères minimum.');
+   const signup=await sb.auth.signUp({email,password,options:{data:{full_name:name,role:'Apprenant',phone},emailRedirectTo:window.location.origin}});
+   if(signup.error)throw signup.error;if(!signup.data.user)throw new Error('Création du compte apprenant impossible.');
+   if(signup.data.session){learnerId=signup.data.user.id;await loadProfile();}
+  }
+  const payload={course_id:cid,learner_id:learnerId,guest_name:name,guest_phone:phone,guest_email:email,reference:document.getElementById('eRef').value.trim()||null,note:document.getElementById('eNote').value.trim(),payment_method:'À confirmer auprès du formateur',status:'À vérifier'};
+  const {error}=await sb.from('enrollments').insert(payload);if(error)throw error;
+  document.getElementById('homePage').innerHTML='<section class="section wrap"><div class="panel"><h2>Inscription envoyée !</h2><p>Votre demande est enregistrée auprès du formateur.</p><p>Votre espace apprenant est créé. Si une confirmation d’e-mail est demandée, ouvrez le message reçu puis connectez-vous avec votre adresse et votre mot de passe pour retrouver cette inscription.</p><a class="btn green" href="/">Retour à FormaLink</a></div></section>';
+ }catch(err){notice('Inscription non envoyée : '+(err.message||'Erreur inconnue'));}
+ finally{if(submit)submit.disabled=false;}
 }
 
 async function reviewEnroll(enrollId,status){
