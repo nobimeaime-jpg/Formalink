@@ -68,6 +68,21 @@ function bindAuthNavigation(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindAuthNavigation,{once:true});
 else bindAuthNavigation();
+async function renderMarket(){
+ const el=document.getElementById('publicMarket');if(!el)return;
+ el.innerHTML='<div class="empty">Chargement de la boutique…</div>';
+ const {data,error}=await sb.from('offerings').select('id,title,kind,description,price,slug,image_url').eq('status','Publié').order('created_at',{ascending:false});
+ if(error){el.innerHTML='<div class="empty">Impossible de charger le Market pour le moment.</div>';return;}
+ const rows=data||[],products=rows.filter(x=>x.kind==='Article'),services=rows.filter(x=>x.kind!=='Article');
+ const card=x=>'<article class="marketProduct">'+(x.image_url?'<a href="/produit/'+encodeURIComponent(x.slug)+'"><img src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'"></a>':'<div class="marketProductPlaceholder">FORMAKECT MARKET</div>')+'<div class="marketProductInfo"><span class="marketKind">'+esc(x.kind||'Produit')+'</span><h3>'+esc(x.title)+'</h3><p>'+esc((x.description||'').slice(0,105))+'</p><strong>'+money(x.price)+'</strong><a class="marketLink" href="/produit/'+encodeURIComponent(x.slug)+'">Voir la fiche <span>→</span></a></div></article>';
+ el.innerHTML='<section class="marketHero"><div><span class="marketEyebrow">FORMAKECT MARKET</span><h1>Découvrez votre<br><em>prochaine trouvaille.</em></h1><p>Une boutique en ligne réunissant les produits et services de nos vendeurs.</p></div><div class="marketHeroOrb">M</div></section><section class="marketShelf"><div class="marketShelfHead"><div><span class="marketEyebrow">LA SÉLECTION</span><h2>Produits à découvrir</h2></div><span class="marketCount">'+products.length+' articles</span></div><div class="marketGrid">'+(products.length?products.map(card).join(''):'<div class="marketEmpty">Les produits publiés apparaîtront ici.</div>')+'</div></section><section class="marketShelf"><div class="marketShelfHead"><div><span class="marketEyebrow">PRESTATIONS</span><h2>Services disponibles</h2></div><span class="marketCount">'+services.length+' services</span></div><div class="marketGrid">'+(services.length?services.map(card).join(''):'<div class="marketEmpty">Les services publiés apparaîtront ici.</div>')+'</div></section>';
+}
+function switchPublicSpace(space){
+ const f=document.getElementById('publicFormationSpace'),m=document.getElementById('publicMarketSpace');if(!f||!m)return;
+ f.classList.toggle('hidden',space!=='formation');m.classList.toggle('hidden',space!=='market');
+ document.querySelectorAll('[data-public-space]').forEach(b=>b.classList.toggle('active',b.dataset.publicSpace===space));
+ if(space==='market')renderMarket();else renderCourses();window.scrollTo({top:0,behavior:'smooth'});
+}
 async function renderCourses(){
  const el=document.getElementById('publicCourses');el.innerHTML='<div class="empty">Chargement des formations…</div>';
  const {data,error}=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id,slug,poster_url,start_date,end_date,enrollment_deadline').eq('status','Publié').order('created_at',{ascending:false});
