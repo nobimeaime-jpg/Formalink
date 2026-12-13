@@ -94,10 +94,10 @@ export default async function handler(req, res) {
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      let boundary;
-      while ((boundary = buffer.indexOf("\n\n")) !== -1) {
-        const frame = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
+      let separator;
+      while ((separator = buffer.match(/\r?\n\r?\n/)) !== null) {
+        const frame = buffer.slice(0, separator.index);
+        buffer = buffer.slice(separator.index + separator[0].length);
         const dataLine = frame.split("\n").find(line => line.startsWith("data:"));
         if (!dataLine) continue;
         const raw = dataLine.slice(5).trim();
