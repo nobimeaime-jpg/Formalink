@@ -71,12 +71,32 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else bindAuthNavigation();
 async function renderMarket(){
  const el=document.getElementById('publicMarket');if(!el)return;
- el.innerHTML='<div class="empty">Chargement de la boutique…</div>';
- const {data,error}=await sb.from('offerings').select('id,title,kind,description,price,slug,image_url').eq('status','Publié').order('created_at',{ascending:false});
- if(error){el.innerHTML='<div class="empty">Impossible de charger le Market pour le moment.</div>';return;}
- const rows=data||[],products=rows.filter(x=>x.kind==='Article'),services=rows.filter(x=>x.kind!=='Article');
- const card=x=>'<article class="marketProduct">'+(x.image_url?'<a href="/produit/'+encodeURIComponent(x.slug)+'"><img src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'"></a>':'<div class="marketProductPlaceholder">FORMAKECT MARKET</div>')+'<div class="marketProductInfo"><span class="marketKind">'+esc(x.kind||'Produit')+'</span><h3>'+esc(x.title)+'</h3><p>'+esc((x.description||'').slice(0,105))+'</p><strong>'+money(x.price)+'</strong><a class="marketLink" href="/produit/'+encodeURIComponent(x.slug)+'">Voir la fiche <span>→</span></a></div></article>';
- el.innerHTML='<section class="marketHero"><div><span class="marketEyebrow">FORMAKECT MARKET</span><h1>Découvrez votre<br><em>prochaine trouvaille.</em></h1><p>Une boutique en ligne réunissant les produits et services de nos vendeurs.</p></div><div class="marketHeroOrb">M</div></section><section class="marketShelf"><div class="marketShelfHead"><div><span class="marketEyebrow">LA SÉLECTION</span><h2>Produits à découvrir</h2></div><span class="marketCount">'+products.length+' articles</span></div><div class="marketGrid">'+(products.length?products.map(card).join(''):'<div class="marketEmpty">Les produits publiés apparaîtront ici.</div>')+'</div></section><section class="marketShelf"><div class="marketShelfHead"><div><span class="marketEyebrow">PRESTATIONS</span><h2>Services disponibles</h2></div><span class="marketCount">'+services.length+' services</span></div><div class="marketGrid">'+(services.length?services.map(card).join(''):'<div class="marketEmpty">Les services publiés apparaîtront ici.</div>')+'</div></section>';
+ el.innerHTML='<div class="marketLoading">Ouverture de la boutique…</div>';
+ const {data,error}=await sb.from('offerings').select('id,title,kind,description,price,old_price,slug,image_url,image_urls,stock,teacher_id').eq('status','Publié').order('created_at',{ascending:false});
+ if(error){el.innerHTML='<div class="marketLoading">Impossible de charger la boutique. '+esc(error.message)+'</div>';return;}
+ window.marketCatalog=data||[];
+ el.innerHTML='<div class="shopifyStorefront"><header class="storefrontHeader"><a class="storefrontLogo" href="#" onclick="event.preventDefault();showPage(\'dashboard\')">FormaKect<span>MARKET</span></a><div class="storefrontSearch"><span>⌕</span><input id="marketSearch" type="search" placeholder="Rechercher un produit ou un service…" oninput="filterMarketCatalog()"></div><div class="storefrontHeaderActions"><span class="storefrontSecure">Boutiques indépendantes · Commande directe</span><button class="storefrontAccount" onclick="showPage(\'dashboard\')">Mon espace</button></div></header><nav class="storefrontCategories"><button class="active" data-market-filter="all" onclick="setMarketFilter(\'all\')">Tout découvrir</button><button data-market-filter="Article" onclick="setMarketFilter(\'Article\')">Produits</button><button data-market-filter="Service" onclick="setMarketFilter(\'Service\')">Services</button></nav><section class="storefrontHero"><div class="storefrontHeroCopy"><span>LA SÉLECTION FORMAKECT</span><h1>De belles découvertes.<br><em>Des vendeurs passionnés.</em></h1><p>Explorez des produits et services proposés par des professionnels, et commandez directement auprès de leurs boutiques.</p><a href="#marketCollections" class="storefrontHeroButton">Explorer la boutique <b>→</b></a></div><div class="storefrontHeroArt"><div class="storefrontHeroDisc">F</div><div class="storefrontHeroTag">LOCAL · CRÉATIF · AUTHENTIQUE</div></div></section><section class="storefrontBenefits"><div><b>✦</b><span><strong>Des offres sélectionnées</strong><small>Produits et services de vendeurs</small></span></div><div><b>◇</b><span><strong>Commande directe</strong><small>Sur la fiche de chaque article</small></span></div><div><b>↗</b><span><strong>Des boutiques à découvrir</strong><small>Des professionnels indépendants</small></span></div></section><section class="storefrontCollection" id="marketCollections"><div class="storefrontSectionHeading"><div><span>À DÉCOUVRIR</span><h2>Les produits du moment</h2><p>Une sélection des dernières publications.</p></div><small id="marketProductCount"></small></div><div id="marketProductGrid" class="storefrontGrid"></div><div class="storefrontSectionHeading storefrontServicesHeading"><div><span>LE SAVOIR-FAIRE</span><h2>Services & prestations</h2><p>Des compétences professionnelles à votre service.</p></div></div><div id="marketServiceGrid" class="storefrontGrid"></div></section><footer class="storefrontFooter"><b>FormaKect Market</b><span>Découvrez les boutiques. Contactez les vendeurs. Commandez en toute simplicité.</span></footer></div>';
+ filterMarketCatalog();
+}
+function setMarketFilter(kind){
+ window.marketFilter=kind;
+ document.querySelectorAll('[data-market-filter]').forEach(b=>b.classList.toggle('active',b.dataset.marketFilter===kind));
+ filterMarketCatalog();
+}
+function filterMarketCatalog(){
+ const root=document.getElementById('marketProductGrid'),serviceRoot=document.getElementById('marketServiceGrid');if(!root||!serviceRoot)return;
+ const q=(document.getElementById('marketSearch')?.value||'').trim().toLocaleLowerCase();
+ const kind=window.marketFilter||'all';
+ const matches=(window.marketCatalog||[]).filter(x=>(kind==='all'||x.kind===kind)&&(!q||(x.title+' '+(x.description||'')).toLocaleLowerCase().includes(q)));
+ const products=matches.filter(x=>x.kind==='Article'),services=matches.filter(x=>x.kind==='Service');
+ const card=x=>{
+  const images=Array.isArray(x.image_urls)&&x.image_urls.length?x.image_urls:(x.image_url?[x.image_url]:[]);
+  const img=images[0]||'';
+  return '<article class="storefrontProduct"><a class="storefrontProductImage" href="/produit/'+encodeURIComponent(x.slug)+'">'+(img?'<img loading="lazy" src="'+esc(img)+'" alt="'+esc(x.title)+'">':'<span>FORMAKECT</span>')+(images.length>1?'<i>+'+(images.length-1)+'</i>':'')+'</a><div class="storefrontProductBody"><span class="storefrontType">'+(x.kind==='Service'?'SERVICE':'PRODUIT')+'</span><a class="storefrontProductTitle" href="/produit/'+encodeURIComponent(x.slug)+'">'+esc(x.title)+'</a><p>'+esc((x.description||'').slice(0,90))+'</p><div class="storefrontPrice"><strong>'+money(x.price)+'</strong>'+(x.old_price?'<del>'+money(x.old_price)+'</del>':'')+'</div><a class="storefrontProductCta" href="/produit/'+encodeURIComponent(x.slug)+'">Découvrir <span>→</span></a></div></article>';
+ };
+ root.innerHTML=products.length?products.map(card).join(''):'<div class="storefrontEmpty">Aucun produit ne correspond à votre recherche pour le moment.</div>';
+ serviceRoot.innerHTML=services.length?services.map(card).join(''):'<div class="storefrontEmpty">Aucun service ne correspond à votre recherche pour le moment.</div>';
+ const count=document.getElementById('marketProductCount');if(count)count.textContent=products.length+' produit(s)';
 }
 function switchPublicSpace(space){
  const f=document.getElementById('publicFormationSpace'),m=document.getElementById('publicMarketSpace');if(!f||!m)return;
