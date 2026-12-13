@@ -37,7 +37,7 @@ async function loadProfile(){
 async function showPage(page,role){
  ['homePage','appPage','authPage','marketPage'].forEach(x=>document.getElementById(x)?.classList.add('hidden'));
  if(page==='home'){document.getElementById('homePage').classList.remove('hidden');}
- if(page==='market'){if(!current||profile?.role!=='Vendeur'){return showPage('login');}document.getElementById('marketPage').classList.remove('hidden');await renderMarket();}
+ if(page==='market'){if(!current||!['Vendeur','Formateur'].includes(profile?.role)){return showPage('login');}document.getElementById('marketPage').classList.remove('hidden');await renderMarket();}
  if(page==='dashboard'){if(!current){return showPage('login');}document.getElementById('appPage').classList.remove('hidden');await renderDashboard();}
  if(page==='login'||page==='register'||page==='recover'){document.getElementById('authPage').classList.remove('hidden');renderAuth(page,role);}
 }
