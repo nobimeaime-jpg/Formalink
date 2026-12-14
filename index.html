@@ -147,6 +147,58 @@ img,video,canvas,svg{max-width:100%}
  .courseMeta{grid-template-columns:minmax(0,1fr)}
  .proContent .panel{padding:14px}
 }
+
+/* Affiches et photos : conserver les visuels entiers, sans recadrage */
+.coursePoster{height:auto!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important}
+.cardImageLink img{height:auto!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important}
+.storefrontProductImage{height:auto!important;min-height:150px;max-height:none!important;aspect-ratio:auto!important;padding:8px}
+.storefrontProductImage img{height:auto!important;max-height:380px;width:100%;aspect-ratio:auto!important;object-fit:contain!important}
+.fkProductMainImage{min-height:0;padding:8px}
+.fkProductMainImage img{height:auto!important;max-height:78vh;aspect-ratio:auto!important;object-fit:contain!important}
+/* Espace personnel */
+.personalHub{display:grid;gap:18px;max-width:1050px;margin:8px auto 28px}
+.personalHubHero{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:28px 30px;border-radius:22px;background:linear-gradient(120deg,#104f3b,#17664b);color:#fff}
+.personalHubHero>div:first-child>span,.personalSectionHead>div>span{font-size:10px;letter-spacing:1.8px;font-weight:850;color:#e7bd65}
+.personalHubHero h2{font-size:clamp(25px,5vw,36px);line-height:1.15;margin:8px 0;color:#fff}
+.personalHubHero p{margin:0;color:#dcebe2;font-size:14px;max-width:560px}
+.personalHubMark{width:62px;height:62px;flex:0 0 62px;border-radius:20px;display:grid;place-items:center;background:#ffffff20;border:1px solid #ffffff40;font-size:28px;font-weight:850}
+.personalStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.personalStats article{padding:19px 20px;background:#fff;border:1px solid #e3eae4;border-radius:17px;box-shadow:0 8px 24px #193b2509}
+.personalStats span,.personalStats small{display:block;color:#68776e;font-size:13px}
+.personalStats strong{display:block;color:#145c43;font-size:30px;line-height:1.3;margin:5px 0}
+.personalStats small{font-size:11px}
+.personalEnrollments{background:#fff;border:1px solid #e3eae4;border-radius:20px;padding:24px}
+.personalSectionHead{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.personalSectionHead>div>span{color:#98722d}
+.personalSectionHead h3{font-size:23px;margin:4px 0;color:#1b3529}
+.personalEnrollment{padding:20px;margin:12px 0;border:1px solid #e4ebe5;border-radius:16px;background:#fbfcfa}
+.personalEnrollmentTop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.personalCourseLabel{font-size:9px;letter-spacing:1.5px;font-weight:850;color:#98722d}
+.personalEnrollment h4{font-size:20px;line-height:1.25;margin:6px 0 10px;color:#1b3529}
+.personalEnrollmentMeta{display:flex;gap:20px;flex-wrap:wrap;color:#68776e;font-size:12px;margin:8px 0 14px}
+.personalEnrollmentMeta b{color:#244536}
+.personalPaymentNote .panel{padding:14px;margin:0 0 12px}
+.personalEmpty{text-align:center;padding:34px 18px;background:#f7faf7;border:1px dashed #cfdbd1;border-radius:16px}
+.personalEmptyIcon{font-size:30px;color:#bd913b}
+.personalEmpty h4{font-size:19px;margin:8px 0;color:#1b3529}
+.personalEmpty p{max-width:480px;margin:0 auto 18px;color:#68776e;font-size:13px}
+/* Pages de confirmation personnalisées */
+.fkConfirmationPage{max-width:760px;padding-top:42px;padding-bottom:50px}
+.fkConfirmationCard{background:#fff;border:1px solid #e1e9e2;border-radius:24px;padding:clamp(22px,5vw,38px);box-shadow:0 14px 42px #193b250d}
+.fkConfirmationIcon{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#e6f4e9;color:#176247;font-size:28px;font-weight:900;margin-bottom:18px}
+.fkConfirmationEyebrow{font-size:10px;letter-spacing:1.8px;font-weight:850;color:#98722d}
+.fkConfirmationCard h1{font-size:clamp(28px,5vw,40px);line-height:1.15;letter-spacing:-1.2px;color:#193b2d;margin:10px 0 14px}
+.fkConfirmationLead{font-size:16px;line-height:1.7;color:#53665b;margin:0 0 22px}
+.fkConfirmationSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0}
+.fkConfirmationSummary>div{padding:14px;background:#f5f8f5;border:1px solid #e6ece7;border-radius:12px;min-width:0}
+.fkConfirmationSummary span,.fkConfirmationSummary b{display:block}
+.fkConfirmationSummary span{font-size:11px;color:#718078;margin-bottom:5px}
+.fkConfirmationSummary b{font-size:14px;color:#1d3c2e;overflow-wrap:anywhere}
+.fkConfirmationSummary .fkConfirmationAddress{grid-column:1/-1}
+.fkConfirmationNext{padding:16px 18px;background:#edf5ef;border-radius:14px;margin:18px 0;color:#284b39}
+.fkConfirmationNext p{font-size:13px;line-height:1.65;margin:6px 0 0;color:#52695b}
+@media(max-width:640px){.personalHubHero{padding:22px 20px}.personalHubMark{width:48px;height:48px;flex-basis:48px;border-radius:15px}.personalStats{grid-template-columns:1fr}.personalStats article{padding:14px 16px}.personalStats strong{font-size:25px}.personalEnrollments{padding:18px 14px}.personalEnrollment{padding:16px 13px}.personalSectionHead .btn{width:100%}.fkConfirmationSummary{grid-template-columns:1fr}.fkConfirmationSummary .fkConfirmationAddress{grid-column:auto}}
+
 </style>
 </head>
 <body>
