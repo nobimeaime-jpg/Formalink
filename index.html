@@ -217,6 +217,27 @@ img,video,canvas,svg{max-width:100%}
  .proNavItem .proNavText{font-size:10px}
  .proContent{padding-bottom:calc(105px + env(safe-area-inset-bottom))}
 }
+
+/* Navigation de l'espace formateur fixée en bas de l'écran sur mobile */
+@media(max-width:760px){
+  .proWorkspace{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+  .proWorkspace>.proNav{
+    position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));
+    z-index:60;display:flex;justify-content:space-around;gap:3px;
+    margin:0;padding:8px 6px;background:#fff;border:1px solid #e3eae4;
+    border-radius:22px;box-shadow:0 8px 30px rgba(17,55,36,.16);
+    overflow:visible;width:auto;
+  }
+  .proWorkspace>.proNav .proNavItem{
+    flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:3px;padding:8px 2px;border-radius:15px;
+    white-space:normal;font-size:11px;line-height:1.15;
+  }
+  .proWorkspace>.proNav .proNavItem span{display:block}
+  .proWorkspace>.proNav .proNavItem .proNavIcon{font-size:20px;line-height:1.1}
+  .proWorkspace>.proNav .proNavItem .proNavText{font-size:10px}
+}
+
 </style>
 </head>
 <body>
