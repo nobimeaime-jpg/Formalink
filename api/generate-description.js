@@ -41,6 +41,9 @@ export default async function handler(req, res) {
     const title = String(body.title || "").trim().slice(0, 160);
     const description = String(body.description || "").trim().slice(0, 4000);
     const price = String(body.price || "").trim().slice(0, 40);
+    const keywords = String(body.keywords || "").trim().slice(0, 1000);
+    const image = typeof body.image === "string" && /^data:image\\/(jpeg|png|webp);base64,/i.test(body.image) && body.image.length <= 3600000 ? body.image : "";
+    if (body.image && !image) return res.status(400).json({ error: "Image non prise en charge ou trop volumineuse. Choisissez une image JPG, PNG ou WEBP plus légère." });
     const action = description ? "améliorer" : "rédiger";
     if (!kind || !title) return res.status(400).json({ error: "Type et titre obligatoires." });
     if (kind === "course" && role !== "Formateur") {
@@ -70,7 +73,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         agent_id: agentId,
         environment: { type: "none" },
-        input: prompt,
+        input: [{ role: "user", content: image ? [{ type: "input_text", text: prompt }, { type: "input_image", image_url: image }] : [{ type: "input_text", text: prompt }] }],
         stream: true
       })
     });
