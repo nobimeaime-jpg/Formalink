@@ -14,7 +14,7 @@ function uniqueWords(text) {
 function localDescription({kind,title,description,keywords,price,oldPrice,stock,productKind,authorName,organizationName}) {
   const words=uniqueWords(keywords);
   const identity=organizationName || authorName || "";
-  const identityLine=identity ? (kind==="course" ? " Publication proposée par "+identity+"." : " Produit proposé par "+identity+".") : "";
+  const identityLine=identity ? (kind==="course" ? " Formation proposée par "+identity+"." : " Produit proposé par "+identity+".") : "";
   const facts=words.length ? words.join(", ") : "";
   const previous=clean(description,4000);
   const priceText=price ? " Le prix communiqué est de "+clean(price,40)+" FCFA." : "";
