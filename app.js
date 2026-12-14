@@ -3,7 +3,7 @@ let current = null;
 let profile = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => Number(n||0).toLocaleString('fr-FR')+' FCFA';
-function cleanPublicationDescription(value){return String(value||'').split(/\r?\n/).map(line=>line.split(/(?<=[.!?])\s+/).filter(sentence=>!/\bFormaKect\b/i.test(sentence)).join(' ')).filter(Boolean).join('\n').replace(/\s+([,.;:!?])/g,'$1').replace(/[ \t]{2,}/g,' ').trim();}
+function cleanPublicationDescription(value,...names){const blocked=names.map(x=>String(x||'').trim()).filter(x=>x.length>2);return String(value||'').split(/\r?\n/).map(line=>line.split(/(?<=[.!?])\s+/).filter(sentence=>!/\bFormaKect\b/i.test(sentence)&&!blocked.some(name=>sentence.toLocaleLowerCase().includes(name.toLocaleLowerCase()))).join(' ')).filter(Boolean).join('\n').replace(/\s+([,.;:!?])/g,'$1').replace(/[ \t]{2,}/g,' ').trim();}
 async function fetchAllRows(query,pageSize=500){
  const rows=[];
  for(let offset=0;;offset+=pageSize){
@@ -440,18 +440,22 @@ async function createCertificatePdf({id,name,course,number,background,design,tea
  const accent=design==='minimal'?rgb(.27,.48,.4):rgb(.83,.62,.22);
  const center=(txt,y,size,font,color)=>page.drawText(txt,{x:(w-font.widthOfTextAtSize(txt,size))/2,y,size,font,color});
  if(!background){
-  page.drawRectangle({x:22,y:22,width:w-44,height:h-44,borderColor:main,borderWidth:4});
-  page.drawRectangle({x:31,y:31,width:w-62,height:h-62,borderColor:accent,borderWidth:1.5});
-  if(organization)center(organization,h-70,16,bold,main);center('ATTESTATION DE FORMATION',h-160,29,bold,main);
-  center('Nous certifions par la présente que',h-215,15,normal,main);center(name,h-275,29,bold,accent);
-  center('a suivi avec succès la formation',h-322,15,normal,main);center(course,h-370,21,bold,main);
-  page.drawText('Délivrée le '+new Date().toLocaleDateString('fr-FR'),{x:55,y:85,size:12,font:normal,color:main});
-  page.drawText(teacherName||'Formateur',{x:w-270,y:112,size:12,font:bold,color:main});page.drawText(signerTitle||'Formateur',{x:w-270,y:94,size:10,font:normal,color:main});page.drawText(organization||'',{x:w-270,y:76,size:9,font:normal,color:main});
- }else{
-  center('ATTESTATION DE FORMATION',h*.72,25,bold,main);center('Nous certifions que',h*.61,14,normal,main);
-  center(name,h*.52,25,bold,accent);center('a suivi avec succès la formation',h*.42,14,normal,main);
-  center(course,h*.34,19,bold,main);page.drawText(teacherName||'Formateur',{x:w-270,y:112,size:12,font:bold,color:main});page.drawText(signerTitle||'Formateur',{x:w-270,y:94,size:10,font:normal,color:main});page.drawText(organization||'',{x:w-270,y:76,size:9,font:normal,color:main});
+  page.drawRectangle({x:22,y:22,width:w-44,height:h-44,borderColor:main,borderWidth:3});
+  page.drawRectangle({x:30,y:30,width:w-60,height:h-60,borderColor:accent,borderWidth:1});
  }
+ const left=background?48:52,right=w-left;
+ if(organization)center(organization,h-62,background?13:15,bold,main);
+ center('ATTESTATION DE FORMATION',h-126,background?23:27,bold,main);
+ page.drawLine({start:{x:left,y:h-145},end:{x:right,y:h-145},thickness:2,color:accent});
+ center('Nous certifions par la présente que',h-205,14,normal,main);
+ center(name,h-265,background?25:30,bold,accent);
+ center('a suivi avec succès la formation',h-310,14,normal,main);
+ center(course,h-355,background?18:22,bold,main);
+ page.drawLine({start:{x:left+65,y:h-385},end:{x:right-65,y:h-385},thickness:0.8,color:accent});
+ page.drawText('Délivrée le '+new Date().toLocaleDateString('fr-FR'),{x:left,y:100,size:11,font:normal,color:main});
+ page.drawText(teacherName||'Formateur',{x:w-275,y:112,size:12,font:bold,color:main});
+ page.drawText(signerTitle||'Formateur',{x:w-275,y:94,size:10,font:normal,color:main});
+ if(organization)page.drawText(organization,{x:w-275,y:76,size:9,font:normal,color:main});
  if(Array.isArray(sponsorLogos)&&sponsorLogos.length){let sx=55;for(const partner of sponsorLogos.slice(0,6)){try{const response=await fetch(partner.url);if(!response.ok)continue;const imageBytes=await response.arrayBuffer(),mime=response.headers.get('content-type')||'';const logo=mime.includes('png')||/\.png(?:$|\?)/i.test(partner.url)?await pdf.embedPng(imageBytes):await pdf.embedJpg(imageBytes);const fit=logo.scaleToFit(64,32);page.drawImage(logo,{x:sx,y:52,width:fit.width,height:fit.height});sx+=76;}catch(err){console.warn('Logo partenaire non intégré :',err);}}}
  page.drawText('N° '+number,{x:55,y:38,size:10,font:normal,color:main});
  if(signatureUrl){
@@ -528,7 +532,7 @@ async function renderPublicDetail(){
   if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Cette fiche n’est plus disponible.</div><a href="/">Retour à FormaKect</a></section>';return true;}
   const {data:owner}=await sb.from('teacher_public_profiles').select('display_name,organization_name').eq('teacher_id',p.teacher_id).maybeSingle();
   const publisherName=owner?.organization_name||owner?.display_name||'votre vendeur';
-  const productDescription=cleanPublicationDescription(p.description);
+  const productDescription=cleanPublicationDescription(p.description,owner?.display_name,owner?.organization_name);
   const gallery=(p.image_urls&&p.image_urls.length?p.image_urls:[p.image_url]).filter(Boolean);
   let maxQty=p.stock==null?9999:Math.max(0,Number(p.stock)||0);
   if(p.stock!=null){const {data:soldOrders}=await sb.from('orders').select('quantity,status').eq('offering_id',p.id).in('status',['Confirmée','Livrée']);const sold=(soldOrders||[]).reduce((sum,o)=>sum+Math.max(1,Number(o.quantity)||1),0);maxQty=Math.max(0,Number(p.stock)-sold);}
@@ -541,7 +545,7 @@ async function renderPublicDetail(){
   if(error||!c){root.innerHTML='<section class="section wrap"><div class="empty">Cette formation n’est plus disponible.</div><a href="/">Retour à FormaKect</a></section>';return true;}
   const {data:courseOwner}=await sb.from('teacher_public_profiles').select('display_name,organization_name').eq('teacher_id',c.teacher_id).maybeSingle();
   const courseOwnerName=courseOwner?.organization_name||courseOwner?.display_name||'votre formateur';
-  const courseDescription=cleanPublicationDescription(c.description);
+  const courseDescription=cleanPublicationDescription(c.description,courseOwner?.display_name,courseOwner?.organization_name);
   const closed=c.enrollment_deadline&&new Date(c.enrollment_deadline+'T23:59:59')<new Date();
   const fmtDate=value=>{if(!value)return 'À préciser';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?value:new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric'}).format(d);};
   const poster=c.poster_url?'<img class="coursePoster" src="'+esc(c.poster_url)+'" alt="Affiche de '+esc(c.title)+'">':'<div class="coursePosterFallback"><div><div style="font-size:13px;letter-spacing:2px;font-weight:800">FORMATION</div><div style="font-size:25px;font-weight:850;margin-top:8px">'+esc(c.title)+'</div></div></div>';
