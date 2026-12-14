@@ -530,9 +530,7 @@ async function renderPublicDetail(){
  if(kind==='produit'){
   const {data:p,error}=await sb.from('offerings').select('*').eq('slug',slug).eq('status','Publié').single();
   if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Cette fiche n’est plus disponible.</div><a href="/">Retour à FormaKect</a></section>';return true;}
-  const {data:owner}=await sb.from('teacher_public_profiles').select('display_name,organization_name').eq('teacher_id',p.teacher_id).maybeSingle();
-  const publisherName=owner?.organization_name||owner?.display_name||'votre vendeur';
-  const productDescription=cleanPublicationDescription(p.description,owner?.display_name,owner?.organization_name);
+  const productDescription=cleanPublicationDescription(p.description);
   const gallery=(p.image_urls&&p.image_urls.length?p.image_urls:[p.image_url]).filter(Boolean);
   let maxQty=p.stock==null?9999:Math.max(0,Number(p.stock)||0);
   if(p.stock!=null){const {data:soldOrders}=await sb.from('orders').select('quantity,status').eq('offering_id',p.id).in('status',['Confirmée','Livrée']);const sold=(soldOrders||[]).reduce((sum,o)=>sum+Math.max(1,Number(o.quantity)||1),0);maxQty=Math.max(0,Number(p.stock)-sold);}
@@ -543,9 +541,7 @@ async function renderPublicDetail(){
  }else{
   const {data:c,error}=await sb.from('courses').select('*').eq('slug',slug).eq('status','Publié').single();
   if(error||!c){root.innerHTML='<section class="section wrap"><div class="empty">Cette formation n’est plus disponible.</div><a href="/">Retour à FormaKect</a></section>';return true;}
-  const {data:courseOwner}=await sb.from('teacher_public_profiles').select('display_name,organization_name').eq('teacher_id',c.teacher_id).maybeSingle();
-  const courseOwnerName=courseOwner?.organization_name||courseOwner?.display_name||'votre formateur';
-  const courseDescription=cleanPublicationDescription(c.description,courseOwner?.display_name,courseOwner?.organization_name);
+  const courseDescription=cleanPublicationDescription(c.description);
   const closed=c.enrollment_deadline&&new Date(c.enrollment_deadline+'T23:59:59')<new Date();
   const fmtDate=value=>{if(!value)return 'À préciser';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?value:new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric'}).format(d);};
   const poster=c.poster_url?'<img class="coursePoster" src="'+esc(c.poster_url)+'" alt="Affiche de '+esc(c.title)+'">':'<div class="coursePosterFallback"><div><div style="font-size:13px;letter-spacing:2px;font-weight:800">FORMATION</div><div style="font-size:25px;font-weight:850;margin-top:8px">'+esc(c.title)+'</div></div></div>';
