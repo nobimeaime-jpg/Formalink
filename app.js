@@ -647,7 +647,7 @@ async function submitEnroll(e,cid){
   if(!learnerId){
    if(!password||password.length<6)throw new Error('Choisissez un mot de passe de 6 caractères minimum.');
    const signup=await sb.auth.signUp({email,password,options:{data:{full_name:name,role:'Apprenant',phone},emailRedirectTo:'https://formakect.vercel.app/'}});
-   if(signup.error)throw signup.error;if(!signup.data.user)throw new Error('Création du compte apprenant impossible.');
+   if(signup.error){const message=signup.error.message||'';if(/already registered|user already exists|already been registered/i.test(message))throw new Error('Cette adresse e-mail possède déjà un compte. Fermez ce message, puis utilisez « Se connecter » pour accéder à votre espace apprenant.');throw signup.error;}if(!signup.data.user)throw new Error('Création du compte apprenant impossible.');
    let learnerSession=signup.data.session;
    if(!learnerSession){
     const retry=await sb.auth.signInWithPassword({email,password});
@@ -661,10 +661,14 @@ async function submitEnroll(e,cid){
    if(profile?.role!=='Apprenant')throw new Error('Cette adresse est déjà associée à un compte professionnel. Utilisez un compte apprenant.');
   }
   const payload={course_id:cid,learner_id:learnerId,guest_name:name,guest_phone:phone,guest_email:email,reference:document.getElementById('eRef').value.trim()||null,note:document.getElementById('eNote').value.trim(),payment_method:'Paiement manuel auprès du formateur',status:'À vérifier'};
-  const {error}=await sb.from('enrollments').insert(payload);if(error)throw error;
+  const {data:existingEnrollment,error:lookupError}=await sb.from('enrollments').select('id,status').eq('course_id',cid).eq('learner_id',learnerId).maybeSingle();
+  if(lookupError)throw lookupError;
+  if(existingEnrollment){notice('Vous êtes déjà inscrit à cette formation. Votre demande existe déjà : aucun doublon n’a été créé. Connectez-vous à votre espace apprenant pour suivre votre inscription.',true);return;}
+  const {error}=await sb.from('enrollments').insert(payload);
+  if(error){if(error.code==='23505'||/duplicate key|unique constraint/i.test(error.message||''))throw new Error('Vous êtes déjà inscrit à cette formation. Votre demande existe déjà : aucun doublon n’a été créé. Connectez-vous à votre espace apprenant pour la retrouver.');throw error;}
   const {data:course}=await sb.from('courses').select('title,fee,operator,pay_phone,pay_name').eq('id',cid).single();
   document.getElementById('publicChooser')?.classList.add('hidden');document.getElementById('publicFormationSpace')?.classList.add('hidden');let success=document.getElementById('enrollmentSuccess');if(!success){success=document.createElement('section');success.id='enrollmentSuccess';success.className='section wrap';document.getElementById('homePage').appendChild(success);}success.classList.remove('hidden');success.innerHTML='<div class="panel"><h2>Inscription envoyée !</h2><p>Votre demande est enregistrée. Retrouvez cette formation dans votre espace apprenant après connexion.</p><p><b>Formation :</b> '+esc(course?.title||'')+'</p><p><b>Frais d’inscription :</b> '+money(course?.fee)+'</p>'+learnerPaymentDetails(course)+'<p>Après avoir effectué le paiement, conservez la référence de transaction. Le formateur vérifiera votre inscription.</p><p><button class="btn green" onclick="showPage(\'login\')">Me connecter à mon espace apprenant</button> <button class="btn light" onclick="showPublicHome()">Retour à l’accueil</button></p></div>';
- }catch(err){notice('Inscription non envoyée : '+(err.message||'Erreur inconnue'));}
+ }catch(err){const message=err.message||'Erreur inconnue';if(/duplicate key|unique constraint|enrollments_course_id_learner_id_key/i.test(message))notice('Vous êtes déjà inscrit à cette formation. Votre demande existe déjà : aucun doublon n’a été créé. Connectez-vous à votre espace apprenant pour la retrouver.',true);else notice('Inscription non envoyée : '+message);}
  finally{if(submit)submit.disabled=false;}
 }
 
