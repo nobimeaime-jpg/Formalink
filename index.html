@@ -199,6 +199,16 @@ img,video,canvas,svg{max-width:100%}
 .fkConfirmationNext p{font-size:13px;line-height:1.65;margin:6px 0 0;color:#52695b}
 @media(max-width:640px){.personalHubHero{padding:22px 20px}.personalHubMark{width:48px;height:48px;flex-basis:48px;border-radius:15px}.personalStats{grid-template-columns:1fr}.personalStats article{padding:14px 16px}.personalStats strong{font-size:25px}.personalEnrollments{padding:18px 14px}.personalEnrollment{padding:16px 13px}.personalSectionHead .btn{width:100%}.fkConfirmationSummary{grid-template-columns:1fr}.fkConfirmationSummary .fkConfirmationAddress{grid-column:auto}}
 
+/* Actions de validation visibles dès l'ouverture sur mobile */
+.pendingReviewBox{margin:18px 0 22px;padding:17px;border:1px solid #e5d5a9;border-radius:16px;background:#fffaf0}
+.pendingReviewBox>b{display:block;color:#765516;font-size:15px}
+.pendingReviewBox>p{margin:5px 0 12px;color:#786b50;font-size:13px}
+.pendingReviewItem{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #eadfbe}
+.pendingReviewItem strong,.pendingReviewItem small{display:block}
+.pendingReviewItem small{margin-top:3px;color:#6c786f;font-size:12px}
+.pendingReviewItem .orderActions{min-width:0}
+@media(max-width:640px){.pendingReviewItem{align-items:flex-start;flex-direction:column}.pendingReviewItem .orderActions{width:100%}.pendingReviewItem .orderActions button{flex:1;min-height:42px}}
+
 </style>
 </head>
 <body>
