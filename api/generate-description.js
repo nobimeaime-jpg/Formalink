@@ -4,6 +4,9 @@ const SUPABASE_ANON_KEY = "sb_publishable_ok37McAieop-ePCNGlkIeA_5QFl8lab";
 function clean(value, max=4000) {
   return String(value || "").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0,max);
 }
+function removePlatformBranding(value) {
+  return String(value || "").split(/\r?\n/).map(line => line.split(/(?<=[.!?])\s+/).filter(sentence => !/\bFormaKect\b/i.test(sentence)).join(" ")).filter(Boolean).join("\n").replace(/\s+([,.;:!?])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
+}
 function uniqueWords(text) {
   const stop = new Set(["avec","pour","dans","des","les","une","sur","par","aux","est","sont","plus","vous","votre","vos","notre","cette","cela","tout","tous","faire","fait","être","avoir","qui","que","and","the"]);
   return [...new Set(clean(text,1000).split(/[\s,;|/]+/).map(x=>x.trim()).filter(x=>x.length>2&&!stop.has(x.toLowerCase())))].slice(0,18);
@@ -39,7 +42,7 @@ function makePrompt({kind,title,description,keywords,price,oldPrice,stock,produc
     "Écris en français naturel, clair, professionnel et utile. N'invente aucun fait.",
     "Identité du professionnel qui publie : "+(authorName||"non renseignée"),
     "Nom du centre ou de l’établissement : "+(organizationName||"non renseigné"),
-    "Règle impérative : présente la publication comme proposée par le formateur, le vendeur ou son centre en utilisant le nom fourni. Ne dis jamais que la formation ou le produit est proposé, organisé ou vendu par FormaKect. FormaKect est uniquement la plateforme de publication. Si aucun nom n’est fourni, ne fabrique aucun nom.",
+    "Règle impérative : présente uniquement l’offre du professionnel qui la publie. Si un nom de formateur, vendeur ou centre est fourni, attribue clairement la formation ou le produit à ce professionnel. Ne présente jamais FormaKect comme propriétaire, vendeur, organisateur, créateur, partenaire ou intermédiaire de l’offre. Ne mentionne pas FormaKect dans la description finale, même comme plateforme, relais, hébergeur ou lieu de publication. Si aucun nom professionnel n’est fourni, n’invente aucun nom et ne cite aucune plateforme.",
     product
       ? "MISSION PRODUIT : base toute la description sur le produit réellement visible sur la photo et sur les informations saisies. Examine la photo avant de rédiger : reconnais le type de produit seulement si cela est visible, décris les éléments observables (apparence, couleur, forme, motifs, accessoires visibles et texte lisible), puis combine-les avec le titre, la catégorie, les mots-clés et les autres détails fournis. N'invente jamais marque, modèle, matière, dimensions, compatibilité, état, origine, performance ou accessoires non visibles/non renseignés. Si la photo est absente ou ambiguë, ne prétends pas l'avoir analysée et reste fidèle aux seules informations saisies."
       : "MISSION FORMATION : base la description sur le titre, le programme, les mots-clés et les informations réellement fournies. N'invente aucun contenu pédagogique.",
@@ -124,12 +127,12 @@ export default async function handler(req,res) {
 
     let description="",provider="integrated";
     try {
-      description=await generateWithGemini(data) || "";
+      description=removePlatformBranding(await generateWithGemini(data) || "");
       if(description) provider="gemini";
     } catch(error) {
       console.warn("Gemini fallback:",error?.message||error);
     }
-    if(!description) description=localDescription(data);
+    if(!description) description=removePlatformBranding(localDescription(data));
     res.setHeader("Cache-Control","no-store");
     return res.status(200).json({
       description,
