@@ -242,7 +242,7 @@ async function completePasswordRecovery(e){
 }
 async function logout(){await sb.auth.signOut();current=null;profile=null;syncNav();showPage('home');}
 async function renderDashboard(){
- document.getElementById('welcomeTitle').textContent='Bonjour '+profile.full_name;
+ document.getElementById('welcomeTitle').textContent=profile.role==='Apprenant'?'Mon espace':'Bonjour '+profile.full_name;
  document.getElementById('welcomeSub').textContent=current.email||'';
  const root=document.getElementById('dashboardContent');
  if(profile.role!=='Apprenant'){await renderTeacher(root);return;}await renderLearner(root);
@@ -530,7 +530,7 @@ async function renderPublicDetail(){
   const publisherName=owner?.organization_name||owner?.display_name||'votre vendeur';
   const productDescription=cleanPublicationDescription(p.description);
   const gallery=(p.image_urls&&p.image_urls.length?p.image_urls:[p.image_url]).filter(Boolean);
-  const maxQty=p.stock===null?9999:Math.max(0,Number(p.stock)||0);
+  const maxQty=p.stock==null?9999:Math.max(0,Number(p.stock)||0);
   const stockLine=p.stock==null?'':maxQty>0?maxQty+' article(s) disponible(s)':'Rupture de stock';
   const thumbs=gallery.length>1?'<div class="fkProductThumbs">'+gallery.map((url,i)=>'<button type="button" class="fkProductThumb '+(i===0?'active':'')+'" onclick="selectProductImage('+i+')" aria-label="Voir la photo '+(i+1)+'"><img src="'+esc(url)+'" alt=""></button>').join('')+'</div>':'';
   root.innerHTML='<section class="section wrap fkProductPage"><div class="fkProductTopline"><a href="/">← Retour à FormaKect Market</a><span>ACHAT DIRECT · PAIEMENT À LA LIVRAISON</span></div><div class="fkProductLayout"><div class="fkProductVisual"><div class="fkProductMainImage">'+(gallery.length?'<img id="fkProductMainImage" src="'+esc(gallery[0])+'" alt="'+esc(p.title)+'">':'<div class="fkProductNoImage">PHOTO DU PRODUIT</div>')+'</div>'+thumbs+'</div><div class="fkProductInfo"><span class="fkProductKicker">'+esc(p.kind==='Service'?'SERVICE DE '+publisherName:'PRODUIT DE '+publisherName)+'</span><h1>'+esc(p.title)+'</h1><div class="fkProductPriceLine"><strong>'+money(p.price)+'</strong>'+(p.old_price?'<del>'+money(p.old_price)+'</del>':'')+'</div>'+(stockLine?'<p class="fkProductAvailability"><i></i>'+esc(stockLine)+'</p>':'')+'<div class="fkProductOrderCard"><div class="fkProductOrderTitle"><div><small>COMMANDE SÉCURISÉE</small><h2>Commander maintenant</h2></div><span>01</span></div>'+(maxQty===0?'<div class="fkProductSoldOut">Ce produit est actuellement indisponible.</div>':'<form class="fkProductForm" onsubmit="placeOrder(event,\''+p.id+'\')"><div class="field"><label>Nom et prénom</label><input id="buyerName" autocomplete="name" required placeholder="Votre nom complet"></div><div class="field"><label>Numéro de téléphone</label><input id="buyerPhone" type="tel" autocomplete="tel" required placeholder="Ex. 01 90 00 00 00"></div><div class="field"><label>Adresse de livraison</label><input id="buyerAddress" required placeholder="Ville, quartier, repère"></div><div class="field"><label>Quantité souhaitée</label><div class="fkQtyControl"><button type="button" onclick="changeOrderQty(-1,'+maxQty+')" aria-label="Diminuer la quantité">−</button><input id="buyerQty" type="number" min="1" max="'+maxQty+'" value="1" required oninput="updateOrderTotal('+Number(p.price||0)+','+maxQty+')"><button type="button" onclick="changeOrderQty(1,'+maxQty+')" aria-label="Augmenter la quantité">+</button></div></div><div class="fkOrderTotal"><span>Total de la commande</span><strong id="buyerOrderTotal">'+money(p.price)+'</strong></div><button class="fkProductSubmit" type="submit">Confirmer ma commande <span>→</span></button></form>')+'</div><p class="fkProductTrust">Aucun paiement en ligne. Le vendeur vous contacte pour confirmer votre commande et les modalités de livraison.</p></div></div><section class="fkProductDescription"><span class="fkProductKicker">EN SAVOIR PLUS</span><h2>À propos de ce '+(p.kind==='Service'?'service':'produit')+'</h2><p>'+esc(productDescription||'Contactez le vendeur pour obtenir plus d’informations.')+'</p></section></section>';
@@ -691,7 +691,7 @@ async function submitEnroll(e,cid){
   if(!learnerId){
    if(!password||password.length<6)throw new Error('Choisissez un mot de passe de 6 caractères minimum.');
    const signup=await sb.auth.signUp({email,password,options:{data:{full_name:name,role:'Apprenant',phone},emailRedirectTo:'https://formakect.vercel.app/'}});
-   if(signup.error){const message=signup.error.message||'';if(/already registered|user already exists|already been registered/i.test(message))throw new Error('Cette adresse e-mail possède déjà un compte. Fermez ce message, puis utilisez « Se connecter » pour accéder à votre espace apprenant.');throw signup.error;}if(!signup.data.user)throw new Error('Création du compte apprenant impossible.');
+   if(signup.error){const message=signup.error.message||'';if(/already registered|user already exists|already been registered/i.test(message))throw new Error('Cette adresse e-mail possède déjà un compte. Fermez ce message, puis utilisez « Se connecter » pour accéder à votre espace personnel.');throw signup.error;}if(!signup.data.user)throw new Error('Création du compte apprenant impossible.');
    let learnerSession=signup.data.session;
    if(!learnerSession){
     const retry=await sb.auth.signInWithPassword({email,password});
@@ -707,7 +707,7 @@ async function submitEnroll(e,cid){
   const payload={course_id:cid,learner_id:learnerId,guest_name:name,guest_phone:phone,guest_email:email,reference:document.getElementById('eRef').value.trim()||null,note:document.getElementById('eNote').value.trim(),payment_method:'Paiement manuel auprès du formateur',status:'À vérifier'};
   const {data:existingEnrollment,error:lookupError}=await sb.from('enrollments').select('id,status').eq('course_id',cid).eq('learner_id',learnerId).maybeSingle();
   if(lookupError)throw lookupError;
-  if(existingEnrollment){notice('Vous êtes déjà inscrit à cette formation. Votre demande existe déjà : aucun doublon n’a été créé. Connectez-vous à votre espace apprenant pour suivre votre inscription.',true);return;}
+  if(existingEnrollment){notice('Vous êtes déjà inscrit à cette formation. Votre demande existe déjà : aucun doublon n’a été créé. Connectez-vous à votre espace personnel pour suivre votre inscription.',true);return;}
   const {error}=await sb.from('enrollments').insert(payload);
   if(error){if(error.code==='23505'||/duplicate key|unique constraint/i.test(error.message||''))throw new Error('Vous êtes déjà inscrit à cette formation. Votre demande existe déjà : aucun doublon n’a été créé. Connectez-vous à votre espace personnel pour la retrouver.');throw error;}
   const {data:course}=await sb.from('courses').select('title,fee,operator,pay_phone,pay_name').eq('id',cid).single();
