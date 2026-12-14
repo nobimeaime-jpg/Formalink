@@ -14,19 +14,17 @@ function uniqueWords(text) {
 }
 function localDescription({kind,title,description,keywords,price,oldPrice,stock,productKind,authorName,organizationName}) {
   const words=uniqueWords(keywords);
-  const identity=organizationName || authorName || "";
-  const identityLine=identity ? (kind==="course" ? " Formation proposée par "+identity+"." : " Produit proposé par "+identity+".") : "";
   const facts=words.length ? words.join(", ") : "";
   const previous=clean(description,4000);
   const priceText=price ? " Le prix communiqué est de "+clean(price,40)+" FCFA." : "";
   if(kind==="course") {
-    const opening="Cette formation est conçue pour développer des compétences et progresser à votre rythme."+identityLine;
+    const opening="Cette formation est conçue pour développer des compétences et progresser à votre rythme.";
     const details=facts ? " Elle aborde notamment : "+facts+"." : " Le contenu et les modalités sont à consulter dans les informations de cette formation.";
     const closing=" Consultez le programme, les dates, les conditions d’inscription et les informations pratiques avant de vous inscrire.";
     if(previous) return opening+"\n\n"+previous+(facts?"\n\nPoints à mettre en valeur : "+facts+".":"") + priceText+"\n\n"+closing;
     return opening+details+priceText+closing;
   }
-  const opening="Ce produit est présenté par le professionnel indiqué sur cette fiche."+identityLine;
+  const opening="Ce produit présente les caractéristiques et les informations communiquées.";
   const typeText=productKind ? " Type : "+clean(productKind,80)+"." : "";
   const stockText=stock!=="" && stock!==null && stock!==undefined ? " Quantité en stock indiquée : "+clean(stock,30)+"." : "";
   const oldPriceText=oldPrice!=="" && oldPrice!==null && oldPrice!==undefined ? " Ancien prix indiqué : "+clean(oldPrice,40)+" FCFA." : "";
@@ -43,7 +41,7 @@ function makePrompt({kind,title,description,keywords,price,oldPrice,stock,produc
     "Écris en français naturel, clair, professionnel et utile. N'invente aucun fait.",
     "Identité du professionnel qui publie : "+(authorName||"non renseignée"),
     "Nom du centre ou de l’établissement : "+(organizationName||"non renseigné"),
-    "Règle impérative : ne répète jamais le titre exact de la formation ou du produit dans la description : le titre est déjà affiché séparément. Commence directement par les caractéristiques, le contenu ou les bénéfices concrets. Présente uniquement l’offre du professionnel qui la publie. Si un nom de formateur, vendeur ou centre est fourni, attribue clairement la formation ou le produit à ce professionnel. Ne présente jamais FormaKect comme propriétaire, vendeur, organisateur, créateur, partenaire ou intermédiaire de l’offre. Ne mentionne pas FormaKect dans la description finale, même comme plateforme, relais, hébergeur ou lieu de publication. Si aucun nom professionnel n’est fourni, n’invente aucun nom et ne cite aucune plateforme.",
+    "Règle impérative : ne répète jamais le titre exact de la formation ou du produit dans la description : le titre est déjà affiché séparément. Commence directement par les caractéristiques, le contenu ou les bénéfices concrets. Présente uniquement l’offre du professionnel qui la publie. Ne mentionne jamais le nom du formateur, du vendeur, du centre ou de l’établissement dans la description : son identité est affichée séparément sur la fiche. Ne présente jamais FormaKect comme propriétaire, vendeur, organisateur, créateur, partenaire ou intermédiaire de l’offre. Ne mentionne pas FormaKect dans la description finale, même comme plateforme, relais, hébergeur ou lieu de publication. Si aucun nom professionnel n’est fourni, n’invente aucun nom et ne cite aucune plateforme.",
     product
       ? "MISSION PRODUIT : base toute la description sur le produit réellement visible sur la photo et sur les informations saisies. Examine la photo avant de rédiger : reconnais le type de produit seulement si cela est visible, décris les éléments observables (apparence, couleur, forme, motifs, accessoires visibles et texte lisible), puis combine-les avec le titre, la catégorie, les mots-clés et les autres détails fournis. N'invente jamais marque, modèle, matière, dimensions, compatibilité, état, origine, performance ou accessoires non visibles/non renseignés. Si la photo est absente ou ambiguë, ne prétends pas l'avoir analysée et reste fidèle aux seules informations saisies."
       : "MISSION FORMATION : base la description sur le titre, le programme, les mots-clés et les informations réellement fournies. N'invente aucun contenu pédagogique.",
