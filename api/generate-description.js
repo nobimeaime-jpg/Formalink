@@ -1,6 +1,17 @@
 const SUPABASE_URL = "https://gdhhjphajerrqpscuitl.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_ok37McAieop-ePCNGlkIeA_5QFl8lab";
 
+function friendlyOpenAIError(message,status=0){
+  const value=String(message||"").toLowerCase();
+  if(status===429||/usage.{0,30}billing|billing.{0,30}limit|insufficient_quota|exceeded your current quota|organization.{0,50}usage|rate_limit_exceeded/.test(value)){
+    return "La limite d’utilisation ou de facturation de l’organisation OpenAI est atteinte. FormaKect AI est temporairement indisponible. Le responsable doit vérifier le budget, la facturation et les limites d’utilisation dans les paramètres de la plateforme OpenAI.";
+  }
+  if(/invalid api key|incorrect api key|authentication_error/.test(value)){
+    return "La clé d’accès à l’assistant IA n’est pas acceptée. Le responsable doit vérifier la clé API OpenAI configurée sur Vercel.";
+  }
+  return "L’assistant IA est momentanément indisponible. Réessayez plus tard.";
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -58,6 +69,7 @@ export default async function handler(req, res) {
       "Titre : " + title,
       price ? "Prix indiqué : " + price + " FCFA. Ne modifie pas ce prix." : "",
       description ? "Texte actuel à améliorer :\n" + description : "Aucune description n’a encore été saisie. Crée une première proposition à partir du titre uniquement.",
+      keywords ? "Mots-clés et informations fournis : " + keywords : "",
       "Règles : n’invente pas de caractéristiques, de durée, de diplôme, de garantie, de résultats, de lieu, de modalités ou d’avantages qui ne sont pas fournis. Si une information manque, reste général et prudent. Évite les promesses irréalistes et les emojis excessifs.",
       "Retourne uniquement la description finale, sans titre de réponse, sans commentaire, sans guillemets ni liste d’explications. Longueur visée : 80 à 160 mots."
     ].filter(Boolean).join("\n\n");
@@ -81,7 +93,7 @@ export default async function handler(req, res) {
     if (!aiResponse.ok) {
       const detail = await aiResponse.text();
       console.error("OpenAI Agents API error:", aiResponse.status, detail.slice(0, 1200));
-      return res.status(502).json({ error: "L’assistant IA n’a pas pu répondre. Vérifiez les droits API de la clé OpenAI et l’accès à cet agent." });
+      return res.status(aiResponse.status===429?429:502).json({ error: friendlyOpenAIError(detail,aiResponse.status) });
     }
 
     const reader = aiResponse.body?.getReader();
@@ -132,7 +144,7 @@ export default async function handler(req, res) {
     }
     try { await reader.cancel(); } catch {}
     const result = output.trim();
-    if (failure) return res.status(502).json({ error: failure });
+    if (failure) return res.status(429).json({ error: friendlyOpenAIError(failure,429) });
     if (!result) return res.status(502).json({ error: "L’assistant n’a retourné aucun texte. Réessayez." });
 
     res.setHeader("Cache-Control", "no-store");
