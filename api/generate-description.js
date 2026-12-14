@@ -8,10 +8,10 @@ function uniqueWords(text) {
   const stop = new Set(["avec","pour","dans","des","les","une","sur","par","aux","est","sont","plus","vous","votre","vos","notre","cette","cela","tout","tous","faire","fait","être","avoir","qui","que","and","the"]);
   return [...new Set(clean(text,1000).split(/[\s,;|/]+/).map(x=>x.trim()).filter(x=>x.length>2&&!stop.has(x.toLowerCase())))].slice(0,18);
 }
-function localDescription({kind,title,description,keywords,price,authorName,organizationName}) {
+function localDescription({kind,title,description,keywords,price,oldPrice,stock,productKind,authorName,organizationName}) {
   const words=uniqueWords(keywords);
   const identity=organizationName || authorName || "";
-  const identityLine=identity ? (kind==="course" ? " Formation proposée par "+identity+"." : " Offre proposée par "+identity+".") : "";
+  const identityLine=identity ? (kind==="course" ? " Publication proposée par "+identity+"." : " Produit proposé par "+identity+".") : "";
   const facts=words.length ? words.join(", ") : "";
   const previous=clean(description,4000);
   const priceText=price ? " Le prix communiqué est de "+clean(price,40)+" FCFA." : "";
@@ -23,35 +23,47 @@ function localDescription({kind,title,description,keywords,price,authorName,orga
     return opening+details+priceText+closing;
   }
   const opening="Découvrez « "+title+" »." + identityLine;
-  const details=facts ? " Informations communiquées : "+facts+"." : " Retrouvez les caractéristiques, les conditions de disponibilité et les modalités auprès du vendeur.";
+  const typeText=productKind ? " Type : "+clean(productKind,80)+"." : "";
+  const stockText=stock!=="" && stock!==null && stock!==undefined ? " Quantité en stock indiquée : "+clean(stock,30)+"." : "";
+  const oldPriceText=oldPrice!=="" && oldPrice!==null && oldPrice!==undefined ? " Ancien prix indiqué : "+clean(oldPrice,40)+" FCFA." : "";
+  const details=facts ? " Caractéristiques communiquées : "+facts+"." : " Présentez uniquement les caractéristiques connues du produit et invitez le client à demander les précisions manquantes.";
   const closing=" Consultez les détails de cette fiche et contactez le vendeur pour toute précision avant de commander.";
-  if(previous) return opening+"\n\n"+previous+(facts?"\n\nInformations à valoriser : "+facts+".":"")+priceText+"\n\n"+closing;
-  return opening+details+priceText+closing;
+  const productFacts=typeText+oldPriceText+stockText;
+  if(previous) return opening+"\n\n"+previous+(facts?"\n\nCaractéristiques à valoriser : "+facts+".":"")+productFacts+priceText+"\n\n"+closing;
+  return opening+details+productFacts+priceText+closing;
 }
-function makePrompt({kind,title,description,keywords,price,authorName,organizationName}) {
+function makePrompt({kind,title,description,keywords,price,oldPrice,stock,productKind,authorName,organizationName}) {
+  const product=kind==="offering";
   return [
     "Tu es l’assistant de rédaction de FormaKect, plateforme béninoise de formations, produits et services.",
     "Écris en français naturel, clair, professionnel et utile. N'invente aucun fait.",
     "Identité du professionnel qui publie : "+(authorName||"non renseignée"),
     "Nom du centre ou de l’établissement : "+(organizationName||"non renseigné"),
-    "Règle impérative : présente la formation ou l’offre comme publiée par le formateur, le vendeur ou son centre en utilisant le nom fourni. Ne dis jamais que la formation ou le produit est proposé, organisé ou vendu par FormaKect. FormaKect est uniquement la plateforme de publication. Si aucun nom n’est fourni, ne fabrique aucun nom.",
-    "Type : "+(kind==="course"?"formation professionnelle":"produit ou prestation"),
+    "Règle impérative : présente la publication comme proposée par le formateur, le vendeur ou son centre en utilisant le nom fourni. Ne dis jamais que la formation ou le produit est proposé, organisé ou vendu par FormaKect. FormaKect est uniquement la plateforme de publication. Si aucun nom n’est fourni, ne fabrique aucun nom.",
+    product
+      ? "MISSION PRODUIT : base toute la description sur le produit réellement visible sur la photo et sur les informations saisies. Examine la photo avant de rédiger : reconnais le type de produit seulement si cela est visible, décris les éléments observables (apparence, couleur, forme, motifs, accessoires visibles et texte lisible), puis combine-les avec le titre, la catégorie, les mots-clés et les autres détails fournis. N'invente jamais marque, modèle, matière, dimensions, compatibilité, état, origine, performance ou accessoires non visibles/non renseignés. Si la photo est absente ou ambiguë, ne prétends pas l'avoir analysée et reste fidèle aux seules informations saisies."
+      : "MISSION FORMATION : base la description sur le titre, le programme, les mots-clés et les informations réellement fournies. N'invente aucun contenu pédagogique.",
+    "Type : "+(product?"produit ou service":"formation professionnelle"),
+    "Catégorie/type de produit : "+(productKind||"non renseigné"),
     "Titre : "+title,
-    keywords?"Mots-clés et informations fournis : "+keywords:"",
-    price?"Prix communiqué : "+price+" FCFA. Ne le modifie pas.":"",
-    description?"Texte existant à améliorer : "+description:"Aucun texte existant : crée une description à partir des seules informations données.",
-    "Retourne uniquement la description finale. N'invente ni durée, ni diplôme, ni garantie, ni stock, ni livraison, ni lieu, ni résultat. Si des informations manquent, reste général. Environ 80 à 140 mots."
+    keywords?"Informations et caractéristiques fournies : "+keywords:"",
+    price?"Prix actuel communiqué : "+price+" FCFA. Ne le modifie pas.":"",
+    oldPrice?"Ancien prix communiqué : "+oldPrice+" FCFA. Ne le modifie pas.":"",
+    stock?"Stock communiqué : "+stock+". Ne promets aucune disponibilité supplémentaire.":"",
+    description?"Texte existant à améliorer : "+description:"Aucun texte existant : crée une description à partir des informations disponibles et de la photo si elle est jointe.",
+    "Retourne uniquement la description finale. N'invente ni garantie, ni livraison, ni lieu, ni résultat, ni caractéristique absente. Si une information manque, ne la suppose pas. Environ 80 à 140 mots."
   ].filter(Boolean).join("\n\n");
 }
 async function generateWithGemini(data) {
   const key=process.env.GEMINI_API_KEY;
   if(!key) return null;
   const model=process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-  const parts=[{text:makePrompt(data)}];
+  const parts=[];
   if(data.image) {
     const match=data.image.match(/^data:image\/(jpeg|png|webp);base64,(.+)$/i);
     if(match) parts.push({inlineData:{mimeType:"image/"+match[1].toLowerCase(),data:match[2]}});
   }
+  parts.push({text:makePrompt(data)});
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
     method:"POST",
     headers:{"Content-Type":"application/json","x-goog-api-key":key},
@@ -99,6 +111,9 @@ export default async function handler(req,res) {
       description:clean(body.description,4000),
       keywords:clean(body.keywords,1000),
       price:clean(body.price,40),
+      oldPrice:clean(body.oldPrice,40),
+      stock:clean(body.stock,30),
+      productKind:clean(body.productKind,80),
       authorName,
       organizationName,
       image:typeof body.image==="string" && /^data:image\/(jpeg|png|webp);base64,/i.test(body.image) && body.image.length<=3600000 ? body.image : ""
@@ -119,7 +134,7 @@ export default async function handler(req,res) {
     return res.status(200).json({
       description,
       provider,
-      message:provider==="gemini"?"Description proposée avec Gemini.":"Description préparée par l’assistant intégré FormaKect."
+      message:provider==="gemini"?"Description préparée avec Gemini"+(data.image?" après analyse de la photo.":"."):"Description préparée par l’assistant intégré FormaKect à partir des informations saisies."+(data.image?" L’analyse visuelle nécessite Gemini, qui est actuellement indisponible.":"")
     });
   } catch(error) {
     console.error("FormaKect writing assistant:",error);
