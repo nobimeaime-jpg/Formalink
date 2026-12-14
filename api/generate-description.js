@@ -8,28 +8,33 @@ function uniqueWords(text) {
   const stop = new Set(["avec","pour","dans","des","les","une","sur","par","aux","est","sont","plus","vous","votre","vos","notre","cette","cela","tout","tous","faire","fait","être","avoir","qui","que","and","the"]);
   return [...new Set(clean(text,1000).split(/[\s,;|/]+/).map(x=>x.trim()).filter(x=>x.length>2&&!stop.has(x.toLowerCase())))].slice(0,18);
 }
-function localDescription({kind,title,description,keywords,price}) {
+function localDescription({kind,title,description,keywords,price,authorName,organizationName}) {
   const words=uniqueWords(keywords);
+  const identity=organizationName || authorName || "";
+  const identityLine=identity ? (kind==="course" ? " Formation proposée par "+identity+"." : " Offre proposée par "+identity+".") : "";
   const facts=words.length ? words.join(", ") : "";
   const previous=clean(description,4000);
   const priceText=price ? " Le prix communiqué est de "+clean(price,40)+" FCFA." : "";
   if(kind==="course") {
-    const opening="Découvrez « "+title+" », une formation pensée pour développer des compétences et progresser à votre rythme.";
+    const opening="Découvrez « "+title+" », une formation pensée pour développer des compétences et progresser à votre rythme."+identityLine;
     const details=facts ? " Elle aborde notamment : "+facts+"." : " Le contenu et les modalités sont à consulter dans les informations de cette formation.";
     const closing=" Consultez le programme, les dates, les conditions d’inscription et les informations pratiques avant de vous inscrire.";
     if(previous) return opening+"\n\n"+previous+(facts?"\n\nPoints à mettre en valeur : "+facts+".":"") + priceText+"\n\n"+closing;
     return opening+details+priceText+closing;
   }
-  const opening="Découvrez « "+title+" », proposé sur FormaKect.";
+  const opening="Découvrez « "+title+" »." + identityLine;
   const details=facts ? " Informations communiquées : "+facts+"." : " Retrouvez les caractéristiques, les conditions de disponibilité et les modalités auprès du vendeur.";
   const closing=" Consultez les détails de cette fiche et contactez le vendeur pour toute précision avant de commander.";
   if(previous) return opening+"\n\n"+previous+(facts?"\n\nInformations à valoriser : "+facts+".":"")+priceText+"\n\n"+closing;
   return opening+details+priceText+closing;
 }
-function makePrompt({kind,title,description,keywords,price}) {
+function makePrompt({kind,title,description,keywords,price,authorName,organizationName}) {
   return [
     "Tu es l’assistant de rédaction de FormaKect, plateforme béninoise de formations, produits et services.",
     "Écris en français naturel, clair, professionnel et utile. N'invente aucun fait.",
+    "Identité du professionnel qui publie : "+(authorName||"non renseignée"),
+    "Nom du centre ou de l’établissement : "+(organizationName||"non renseigné"),
+    "Règle impérative : présente la formation ou l’offre comme publiée par le formateur, le vendeur ou son centre en utilisant le nom fourni. Ne dis jamais que la formation ou le produit est proposé, organisé ou vendu par FormaKect. FormaKect est uniquement la plateforme de publication. Si aucun nom n’est fourni, ne fabrique aucun nom.",
     "Type : "+(kind==="course"?"formation professionnelle":"produit ou prestation"),
     "Titre : "+title,
     keywords?"Mots-clés et informations fournis : "+keywords:"",
@@ -71,10 +76,20 @@ export default async function handler(req,res) {
     const auth=await fetch(SUPABASE_URL+"/auth/v1/user",{headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+token}});
     if(!auth.ok) return res.status(401).json({error:"Session expirée. Reconnectez-vous."});
     const user=await auth.json();
-    const profile=await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user.id)+"&select=role",{headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+token}});
+    const profile=await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+encodeURIComponent(user.id)+"&select=role,full_name",{headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+token}});
     if(!profile.ok) return res.status(403).json({error:"Profil non autorisé."});
     const profiles=await profile.json();
-    const role=profiles?.[0]?.role;
+    const ownProfile=profiles?.[0]||{};
+    const role=ownProfile.role;
+    let publicProfile={};
+    try {
+      const publicResponse=await fetch(SUPABASE_URL+"/rest/v1/teacher_public_profiles?teacher_id=eq."+encodeURIComponent(user.id)+"&select=display_name,organization_name",{headers:{apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+token}});
+      if(publicResponse.ok) publicProfile=(await publicResponse.json())?.[0]||{};
+    } catch(error) {
+      console.warn("Public professional identity unavailable:",error?.message||error);
+    }
+    const authorName=clean(publicProfile.display_name||ownProfile.full_name||user.user_metadata?.full_name,160);
+    const organizationName=clean(publicProfile.organization_name,180);
     if(!["Formateur","Vendeur"].includes(role)) return res.status(403).json({error:"Cette assistance est réservée aux comptes professionnels."});
 
     const body=req.body||{};
@@ -84,6 +99,8 @@ export default async function handler(req,res) {
       description:clean(body.description,4000),
       keywords:clean(body.keywords,1000),
       price:clean(body.price,40),
+      authorName,
+      organizationName,
       image:typeof body.image==="string" && /^data:image\/(jpeg|png|webp);base64,/i.test(body.image) && body.image.length<=3600000 ? body.image : ""
     };
     if(!data.kind||!data.title) return res.status(400).json({error:"Type et titre obligatoires."});
