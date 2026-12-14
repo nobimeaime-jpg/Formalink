@@ -5,11 +5,8 @@ function clean(value, max=4000) {
   return String(value || "").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0,max);
 }
 function removePlatformBranding(value, title="") {
-  const escapedTitle=title.replace(/[.*+?^${}()|[\]\\]/g,"\\function removePlatformBranding(value) {
-  return String(value || "").split(/\r?\n/).map(line => line.split(/(?<=[.!?])\s+/).filter(sentence => !/\bFormaKect\b/i.test(sentence)).join(" ")).filter(Boolean).join("\n").replace(/\s+([,.;:!?])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
-}");
-  const titlePattern=escapedTitle?new RegExp(escapedTitle,"i"):null;
-  return String(value || "").split(/\r?\n/).map(line => line.split(/(?<=[.!?])\s+/).filter(sentence => !/\bFormaKect\b/i.test(sentence) && !(titlePattern&&titlePattern.test(sentence))).join(" ")).filter(Boolean).join("\n").replace(/\s+([,.;:!?])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
+  const normalizedTitle=String(title||"").trim().toLocaleLowerCase();
+  return String(value || "").split(/\r?\n/).map(line => line.split(/(?<=[.!?])\s+/).filter(sentence => !/\bFormaKect\b/i.test(sentence) && !(normalizedTitle && sentence.toLocaleLowerCase().includes(normalizedTitle))).join(" ")).filter(Boolean).join("\n").replace(/\s+([,.;:!?])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
 }
 function uniqueWords(text) {
   const stop = new Set(["avec","pour","dans","des","les","une","sur","par","aux","est","sont","plus","vous","votre","vos","notre","cette","cela","tout","tous","faire","fait","être","avoir","qui","que","and","the"]);
