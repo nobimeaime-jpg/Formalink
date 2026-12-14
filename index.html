@@ -104,6 +104,37 @@
 .coursePublic .courseMetaItem{border:1px solid #e5ebe5;border-radius:14px;padding:16px;background:#fff}
 @media(max-width:760px){.fkProductLayout{grid-template-columns:1fr;gap:22px}.fkProductMainImage{min-height:250px;border-radius:16px}.fkProductTopline{align-items:flex-start;flex-direction:column}.fkProductOrderCard{padding:18px}.fkProductDescription{padding:22px}.coursePublic .courseHero{border-radius:17px}.coursePublic .courseEnroll{padding:17px}}
 
+/* Mobile hardening: prevent modal text, long names and publication content from being cut off. */
+html,body{max-width:100%;overflow-x:hidden}
+img,video,canvas,svg{max-width:100%}
+.modal{padding:12px;box-sizing:border-box}
+.modalBox{width:min(620px,100%);max-width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden}
+.modalBox .notice,.modalBox p{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.fkProductPage,.fkProductLayout,.fkProductVisual,.fkProductInfo,.fkProductDescription,.fkProductOrderCard,.coursePublic,.courseHero,.courseHeroBody,.courseEnroll,.courseEnrollTop,.proWorkspace,.proContent,.panel,.card{min-width:0;box-sizing:border-box}
+.fkProductLayout{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}
+.fkProductInfo h1,.fkProductDescription p,.courseTitle,.courseDescription,.courseMetaItem strong{overflow-wrap:anywhere;word-break:break-word}
+.fkProductDescription p,.courseDescription{white-space:pre-wrap}
+.fkProductForm input,.courseEnroll input,.courseEnroll textarea,.courseEnrollTop input,.courseEnrollTop textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:900px){.fkProductLayout{grid-template-columns:minmax(0,1fr);gap:20px}.fkProductOrderCard{position:static}}
+@media(max-width:640px){
+ .modal{align-items:center;padding:10px}
+ .modalBox{width:100%;max-height:calc(100dvh - 20px);max-height:calc(100vh - 20px);padding:18px;overflow-y:auto;overflow-x:hidden}
+ .close{position:relative;z-index:2}
+ .wrap{padding-left:14px;padding-right:14px}
+ .fkProductPage{padding:10px 14px 42px}
+ .fkProductTopline{align-items:flex-start;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+ .fkProductLayout{grid-template-columns:minmax(0,1fr);gap:16px}
+ .fkProductMainImage{min-height:220px}
+ .fkProductDescription{padding:18px;margin-top:22px}
+ .fkProductOrderCard{padding:16px}
+ .coursePublic{padding:8px 0 36px}
+ .courseHeroBody{padding:18px 15px}
+ .courseEnroll,.courseEnrollTop{padding:16px 14px;overflow:hidden}
+ .courseEnroll form,.courseEnrollTop form{grid-template-columns:minmax(0,1fr)}
+ .courseEnroll .field.full,.courseEnroll form button,.courseEnrollTop .field.full,.courseEnrollTop form button{grid-column:auto}
+ .courseMeta{grid-template-columns:minmax(0,1fr)}
+ .proContent .panel{padding:14px}
+}
 </style>
 </head>
 <body>
@@ -141,7 +172,7 @@
  }
  window.supabase={createClient:sdk.createClient};
  const script=document.createElement('script');
- script.src='/app.js?v=role-spaces-final-20261214';
+ script.src='/app.js?v=mobile-errors-pagination-20261214';
  script.onerror=()=>{
   const root=document.getElementById('authContent'),auth=document.getElementById('authPage');
   if(auth)auth.classList.remove('hidden');
