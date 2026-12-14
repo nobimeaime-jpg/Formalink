@@ -104,6 +104,34 @@
 .coursePublic .courseMetaItem{border:1px solid #e5ebe5;border-radius:14px;padding:16px;background:#fff}
 @media(max-width:760px){.fkProductLayout{grid-template-columns:1fr;gap:22px}.fkProductMainImage{min-height:250px;border-radius:16px}.fkProductTopline{align-items:flex-start;flex-direction:column}.fkProductOrderCard{padding:18px}.fkProductDescription{padding:22px}.coursePublic .courseHero{border-radius:17px}.coursePublic .courseEnroll{padding:17px}}
 
+
+/* Premium fiche: affiche/photo > titre > prix > form > description */
+.fkPremiumProduct{max-width:960px}
+.fkPremiumSheet,.fkPremiumCourseSheet{background:#fff;border:1px solid #e8ece8;border-radius:26px;overflow:hidden;box-shadow:0 18px 55px rgba(23,54,41,.08)}
+.fkPremiumMedia{width:100%;background:#f3f4f1;display:grid;place-items:center;min-height:280px}
+.fkPremiumMedia img{display:block;width:100%;max-height:620px;object-fit:contain}
+.fkPremiumSheet>.fkProductThumbs{padding:0 28px}
+.fkPremiumHeading{padding:28px 34px 16px}
+.fkPremiumHeading h1{font-family:Inter,system-ui,sans-serif;font-size:clamp(30px,5vw,48px);line-height:1.08;font-weight:850;letter-spacing:-.045em;color:#193d31;margin:10px 0 16px}
+.fkPremiumHeading .fkProductPriceLine strong,.fkPremiumCoursePrice strong{font-size:clamp(27px,4vw,36px);font-weight:850;letter-spacing:-.04em;color:#176247}
+.fkPremiumHeading .fkProductPriceLine del,.fkPremiumCoursePrice del{font-size:17px;color:#929b95}
+.fkPremiumSheet>.fkProductOrderCard{margin:0 34px 26px;padding:26px;border-radius:18px;background:#fbfcfa;border-color:#e4eae5;box-shadow:none}
+.fkPremiumFormGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.fkPremiumFormGrid .field:last-child{grid-column:1/-1}
+.fkPremiumSheet>.fkProductDescription{margin:0;padding:30px 34px 34px;border:0;border-top:1px solid #edf0ed;border-radius:0;background:#fff}
+.fkPremiumSheet>.fkProductTrust{padding:0 34px 24px}
+.fkPremiumCourse .courseHero{display:flex;flex-direction:column}
+.fkPremiumCourse .coursePoster,.fkPremiumCourse .coursePosterFallback{order:0;width:100%;max-height:600px;object-fit:contain;background:#f3f4f1}
+.fkPremiumCourse .courseHeroBody{order:1;padding:30px clamp(20px,5vw,42px) 36px}
+.fkPremiumCourse .courseTitle{font-size:clamp(30px,5vw,48px);line-height:1.08;font-weight:850;letter-spacing:-.045em;margin:12px 0 18px}
+.fkPremiumCoursePrice{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 24px}
+.fkPremiumCoursePrice small{width:100%;font-size:13px;color:#69786f}
+.fkPremiumCourse .courseEnroll{margin:0 0 26px;padding:24px;border:1px solid #e3eae4;border-radius:18px;background:#fbfcfa}
+.fkPremiumCourse .courseDetails{padding:26px 0 0;border-top:1px solid #edf0ed}
+.fkPremiumDescriptionTitle{font-size:24px;font-weight:800;letter-spacing:-.03em;color:#183d31;margin:0 0 12px}
+.fkPremiumCourse .courseDescription{white-space:pre-wrap;font-size:16px;line-height:1.9;color:#52645a}
+@media(max-width:650px){.fkPremiumHeading{padding:23px 20px 12px}.fkPremiumSheet>.fkProductOrderCard{margin:0 16px 20px;padding:18px}.fkPremiumSheet>.fkProductDescription{padding:24px 20px}.fkPremiumSheet>.fkProductTrust{padding:0 20px 20px}.fkPremiumFormGrid{grid-template-columns:1fr}.fkPremiumFormGrid .field:last-child{grid-column:auto}.fkPremiumCourse .courseHeroBody{padding:23px 19px}.fkPremiumCourse .courseEnroll{padding:18px}}
+
 </style>
 </head>
 <body>
