@@ -585,7 +585,7 @@ async function assistDescription(fieldId,kind){
  const old=field.value.trim(),button=field.parentElement.querySelector('button[onclick*="assistDescription"]');
  const keywords=(document.getElementById(isCourse?'cKeywords':'oKeywords')?.value||'').trim();
  const imageInput=document.getElementById(isCourse?'cPoster':'oImage'),imageFile=imageInput?.files?.[0]||null;
- if(button){button.disabled=true;button.textContent='Analyse et rédaction en cours…';}
+ if(button){button.disabled=true;button.textContent='Préparation de votre description…';}
  try{
   const {data:{session}}=await sb.auth.getSession();
   if(!session?.access_token)throw new Error('Connectez-vous pour utiliser l’assistance IA.');
@@ -598,9 +598,9 @@ async function assistDescription(fieldId,kind){
   const response=await fetch('/api/generate-description',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({kind,title,description:old,keywords,image,price:document.getElementById(isCourse?'cPrice':'oPrice')?.value||'',action:old?'improve':'generate'})});
   const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Le service IA est temporairement indisponible.');
   if(!data.description)throw new Error('L’IA n’a pas retourné de description.');
-  field.value=data.description;field.dispatchEvent(new Event('input',{bubbles:true}));notice('Description proposée à partir des informations fournies'+(image?' et de l’image':'')+'. Relisez-la et modifiez-la avant de publier.',true);
+  field.value=data.description;field.dispatchEvent(new Event('input',{bubbles:true}));notice((data.message||'Description préparée par FormaKect')+(image?' à partir des informations et de l’image':'')+'. Relisez-la et modifiez-la avant de publier.',true);
  }catch(error){notice('Assistance IA : '+(error.message||'Erreur inconnue'));}
- finally{if(button){button.disabled=false;button.textContent='✨ M’aider à rédiger avec l’IA';}}
+ finally{if(button){button.disabled=false;button.textContent='✨ M’aider à rédiger';}}
 }
 async function saveOffering(e,kind){
  e.preventDefault();
