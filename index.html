@@ -321,6 +321,45 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,
  .storefrontProduct{border-radius:15px!important}
 }
 
+
+/* Market pages and individual product pages share the dark premium identity */
+.marketStandalone{min-height:100vh;background:#0d1511;color:#edf4ef}
+.marketStandaloneTop{min-height:70px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px clamp(16px,5vw,70px);background:#111c16;border-bottom:1px solid #293a30}
+.marketStandaloneTop .fkWordmark{color:#f1f6f2}
+.marketLoading{padding:48px 18px;text-align:center;color:#bdcbbf;background:#0d1511}
+body:has(.fkProductPage){background:#0d1511;color:#edf4ef}
+body:has(.fkProductPage)>.header{background:#102b1e}
+.fkProductPage{color:#edf4ef!important}
+.fkProductTopline{color:#aebdb3!important}
+.fkProductTopline a{color:#c2dfca!important}
+.fkProductKicker{color:#d9b66f!important}
+.fkProductInfo h1{color:#f0f5f1!important}
+.fkProductPriceLine strong,.fkOrderTotal strong{color:#b9dfc4!important}
+.fkProductAvailability{color:#b5c5ba!important}
+.fkProductMainImage{background:#17241c!important;border:1px solid #2b3c31}
+.fkProductThumb{background:#17241c!important;border-color:#34483a!important}
+.fkProductThumb.active{border-color:#d9b66f!important}
+.fkProductLead{color:#b9c8bd!important}
+.fkProductOrderCard,.fkProductDescription{background:#17231c!important;border:1px solid #2a3b30!important;box-shadow:0 16px 42px rgba(0,0,0,.2)!important;color:#edf4ef!important}
+.fkProductOrderTitle h2,.fkProductDescription h2{color:#f0f5f1!important}
+.fkProductOrderTitle small{color:#d9b66f!important}
+.fkProductOrderTitle>span{background:#26392d!important;color:#c4e0cc!important}
+.fkProductForm .field label{color:#d7e3da!important}
+.fkProductForm .field input,.fkProductForm .field select,.fkProductForm .field textarea{background:#0f1913!important;border-color:#3a5041!important;color:#f0f5f1!important}
+.fkProductForm .field input::placeholder,.fkProductForm .field textarea::placeholder{color:#8fa296!important}
+.fkQtyControl{background:#0f1913!important;border-color:#3a5041!important}
+.fkQtyControl button{background:#203329!important;color:#d9b66f!important}
+.fkQtyControl input{background:transparent!important;color:#f0f5f1!important}
+.fkOrderTotal{border-color:#3a5041!important;color:#bdcbbf!important}
+.fkFormDivider{background:#314337!important}
+.fkProductSubmit{background:#d9ad5b!important;color:#17261d!important}
+.fkProductDescription p{color:#bdcbbf!important}
+body:has(.fkProductPage) .footer{background:#101a14;border-top:1px solid #293a30}
+@media(max-width:760px){
+ .marketStandaloneTop{min-height:62px;padding:10px 14px}
+ .fkProductOrderCard{border-radius:17px!important}
+}
+
 </style>
 </head>
 <body>
