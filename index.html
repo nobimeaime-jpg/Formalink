@@ -244,6 +244,10 @@ img,video,canvas,svg{max-width:100%}
   .proWorkspace nav.proNav .proNavItem .proNavText{font-size:10px!important}
 }
 
+
+/* Accueil public : masquer l'ancien en-tête générique qui doublonne les actions */
+body:has(#homePage:not(.hidden))>.header{display:none!important}
+
 </style>
 </head>
 <body>
