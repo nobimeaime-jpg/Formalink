@@ -490,7 +490,7 @@ async function renderPublicDetail(){
  if(kind==='produit'){
   const {data:p,error}=await sb.from('offerings').select('*').eq('slug',slug).eq('status','Publié').single();
   if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Cette fiche n’est plus disponible.</div><a href="/">Retour à FormaKect</a></section>';return true;}
-  if(p.kind!=='Article'){root.innerHTML='<section class="section wrap"><div class="empty">Cette publication n’est plus disponible.</div><a href="/market">Retour au Market</a></section>';return true;}
+  if(p.kind!=='Article'){root.innerHTML='<section class="section wrap"><div class="empty">Cette publication n’est plus disponible.</div><a href="/">Retour à FormaKect</a></section>';return true;}
   const productDescription=cleanPublicationDescription(p.description);
   const gallery=(p.image_urls&&p.image_urls.length?p.image_urls:[p.image_url]).filter(Boolean);
   let maxQty=p.stock==null?9999:Math.max(0,Number(p.stock)||0);
