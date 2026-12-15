@@ -245,8 +245,8 @@ img,video,canvas,svg{max-width:100%}
 }
 
 
-/* Accueil public : masquer l'ancien en-tête générique qui doublonne les actions */
-body:has(#homePage:not(.hidden))>.header{display:none!important}
+/* Accueil public : conserver l'ancien en-tête avec Connexion et Créer un compte */
+body:has(#homePage:not(.hidden)) #homePage>.fkPublicHeader{display:none!important}
 
 </style>
 </head>
