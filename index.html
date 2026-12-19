@@ -507,6 +507,66 @@ body:has(.fkCoursePage) .footer{background:#101a14;border-top:1px solid #293a30;
  .fkCoursePage .fkCourseEnroll{padding:16px 13px!important}
  .fkCoursePage .fkCourseEnroll h2{font-size:clamp(12px,3.4vw,16px)!important;letter-spacing:.025em!important;white-space:nowrap!important}
 }
+
+/* Système visuel global FormaKect — harmonisation de toutes les pages */
+:root{--g:#145c43;--g2:#0d4532;--gold:#e6ad43;--ink:#1b3026;--muted:#68786f;--bg:#f4f7f3;--line:#e2eae3;--white:#fff}
+body{font-family:'Inter',sans-serif;font-size:15px;line-height:1.6;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,h4,.brand,.fkWordmark,.courseTitle,.proWelcome h1,.proSectionHead h2,.fkSpaceIntro h1,.fkSpaceCard strong{font-family:'Manrope',sans-serif;letter-spacing:-.035em}
+h1{font-size:clamp(29px,4vw,44px);line-height:1.16;font-weight:800}
+h2{font-size:clamp(23px,3vw,32px);line-height:1.25;font-weight:800}
+h3{font-size:clamp(18px,2.2vw,22px);line-height:1.35;font-weight:750}
+p{line-height:1.7}
+.wrap{max-width:1160px;padding-left:clamp(16px,3vw,26px);padding-right:clamp(16px,3vw,26px)}
+.section{padding-top:clamp(30px,4vw,48px);padding-bottom:clamp(30px,4vw,48px)}
+.sectionHead{align-items:flex-start;margin-bottom:24px}
+.sectionHead h2{margin:5px 0 8px}
+.sectionHead p{font-size:15px;max-width:620px}
+.card,.panel,.stat{border-radius:18px;border-color:var(--line);box-shadow:0 8px 28px rgba(24,55,37,.045)}
+.card{padding:clamp(16px,2.2vw,22px)}
+.card h3{margin:10px 0 8px}
+.btn{border-radius:11px;min-height:42px;padding:10px 16px;font-weight:750;letter-spacing:-.01em;transition:transform .18s ease,box-shadow .18s ease}
+.btn:active{transform:translateY(1px)}
+.field{gap:7px}
+.field label{font-size:13px;font-weight:700;line-height:1.45;color:#263d31}
+.field input,.field select,.field textarea{border-radius:11px;border-color:#d9e4dc;padding:12px 13px;min-height:45px;font-size:14px;outline:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#4a8b6e;box-shadow:0 0 0 3px rgba(20,92,67,.1)}
+.notice{border-radius:13px;line-height:1.6}
+.pill,.tag{font-family:'Inter',sans-serif;letter-spacing:.01em}
+.footer{margin-top:36px;padding:24px 0;background:#102f24}
+.footer p{font-size:13px;line-height:1.6}
+.nav{min-height:68px}
+.navlinks{font-weight:600}
+.dashSidebar,.proNav,.proQuickActions,.proMetric{border-color:var(--line);box-shadow:0 6px 22px rgba(24,55,37,.035)}
+.dashNav,.proNavItem{font-size:13px}
+.proWelcome{border-radius:20px}
+.proMetric{border-radius:16px}
+.proSectionHead h2{font-size:clamp(22px,2.7vw,28px)}
+.fkSpaceIntro h1{font-size:clamp(34px,5vw,52px);line-height:1.12}
+.fkSpaceIntro p{font-size:clamp(15px,1.8vw,18px);line-height:1.7}
+.fkSpaceCard{border-radius:22px}
+.coursePublic{max-width:920px}
+.courseHero{border-radius:20px}
+.courseHeroBody{padding:clamp(18px,3vw,30px)}
+.courseTitle{font-size:clamp(27px,3.5vw,38px);line-height:1.18;letter-spacing:-.04em}
+.courseDescription,.fkCourseDescription{font-size:15px;line-height:1.75;letter-spacing:0}
+.courseEnroll,.fkCourseEnroll{border-radius:18px}
+.courseEnroll h2,.fkCourseEnroll h2{font-family:'Manrope',sans-serif;font-size:clamp(14px,1.8vw,19px);font-weight:800;line-height:1.35;letter-spacing:.035em;text-transform:uppercase;white-space:nowrap}
+.courseEnroll>p,.fkCourseEnroll>p{font-size:13px;line-height:1.6}
+@media(max-width:760px){
+ .section{padding-top:30px;padding-bottom:30px}
+ .sectionHead{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+ .sectionHead h2{font-size:clamp(25px,7vw,32px);max-width:100%}
+ .sectionHead p{font-size:14px;line-height:1.65}
+ .grid{gap:14px}
+ .card,.panel{padding:16px;border-radius:16px}
+ .footer{margin-top:24px;padding:22px 0}
+ .coursePublic{padding-left:0;padding-right:0}
+ .courseHeroBody{padding:17px 15px}
+ .courseTitle{font-size:28px}
+ .courseDescription,.fkCourseDescription{font-size:14px;line-height:1.7}
+ .courseEnroll,.fkCourseEnroll{padding:16px 13px}
+ .courseEnroll h2,.fkCourseEnroll h2{font-size:clamp(12px,3.5vw,16px);letter-spacing:.02em;white-space:nowrap}
+}
 </style>
 </head>
 <body>
