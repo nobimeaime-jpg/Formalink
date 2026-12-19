@@ -443,6 +443,30 @@ body:has(.fkCoursePage) .footer{background:#101a14;border-top:1px solid #293a30;
  .fkCourseDetails .courseMeta{grid-template-columns:1fr}
 }
 
+
+/* Ajustement compact et lisible du formulaire d'inscription */
+.fkCoursePage .courseHeroBody{padding:clamp(18px,3.4vw,32px)}
+.fkCoursePage .courseTitle{font-family:'Manrope','Inter',system-ui,sans-serif;font-size:clamp(28px,4.2vw,40px);font-weight:750;letter-spacing:-.045em;line-height:1.14}
+.fkCoursePage .courseEnroll.fkCourseEnroll{max-width:680px;margin:18px auto 0;padding:clamp(17px,2.8vw,25px);background:#fff;border:1px solid #e0e9e2;border-radius:16px;box-shadow:0 8px 24px rgba(20,55,37,.07)}
+.fkCoursePage .fkCourseEnroll h2{font-family:'Manrope','Inter',system-ui,sans-serif;font-size:clamp(20px,2.5vw,24px);font-weight:750;line-height:1.28;letter-spacing:-.035em;color:#173d2e;margin:0 0 6px}
+.fkCoursePage .fkCourseEnroll>p{font-family:'Inter',system-ui,sans-serif;font-size:13px;line-height:1.55;color:#64746a;margin:0 0 16px}
+.fkCoursePage .fkCourseEnroll form{max-width:560px;grid-template-columns:minmax(0,1fr);gap:11px;margin:0 auto}
+.fkCoursePage .fkCourseEnroll .field{gap:5px}
+.fkCoursePage .fkCourseEnroll .field label{display:block;color:#203b2d;font-family:'Inter',system-ui,sans-serif;font-size:13px;font-weight:700;line-height:1.45;letter-spacing:0}
+.fkCoursePage .fkCourseEnroll .field input,.fkCoursePage .fkCourseEnroll .field textarea{min-height:43px;padding:10px 12px;background:#f8faf8;border:1px solid #d5e0d7;border-radius:9px;color:#20372b;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:1.45}
+.fkCoursePage .fkCourseEnroll .field textarea{min-height:76px;resize:vertical}
+.fkCoursePage .fkCourseEnroll .field input::placeholder,.fkCoursePage .fkCourseEnroll .field textarea::placeholder{color:#87948b;opacity:1}
+.fkCoursePage .fkCourseEnroll .field input:focus,.fkCoursePage .fkCourseEnroll .field textarea:focus{outline:2px solid #9ab9a4;outline-offset:1px;border-color:#287451;background:#fff}
+.fkCoursePage .fkCourseEnroll form button{min-height:44px;margin-top:3px;font-family:'Inter',system-ui,sans-serif;font-size:14px}
+@media(max-width:640px){
+ .fkCoursePage .courseHeroBody{padding:17px 14px}
+ .fkCoursePage .courseTitle{font-size:29px;margin:12px 0 14px}
+ .fkCoursePage .courseEnroll.fkCourseEnroll{padding:17px 14px;margin-top:15px}
+ .fkCoursePage .fkCourseEnroll form{gap:10px}
+ .fkCoursePage .fkCourseEnroll .field label{font-size:12.5px}
+ .fkCoursePage .fkCourseEnroll .field input,.fkCoursePage .fkCourseEnroll .field textarea{font-size:14px;min-height:42px}
+}
+
 </style>
 </head>
 <body>
