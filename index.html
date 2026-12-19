@@ -374,6 +374,9 @@ body:has(.fkProductPage) .footer{background:#101a14;border-top:1px solid #293a30
 .pageErrorNotice{margin:16px auto;padding:18px;max-width:760px;background:#fff8eb;border:1px solid #f0dfb6;border-radius:14px;color:#61491c}
 .pageErrorNotice p{margin:7px 0 13px}
 @media(max-width:760px){.accountMenuPanel{right:0;min-width:180px}.nav>.actions .accountMenuWrap{flex:1}.nav>.actions .accountMenuWrap>#logoutNav{width:100%;min-height:42px}}
+
+/* Ajustements correctifs mobile : en-têtes non redondants et compte compact */
+@media(max-width:760px){.nav>.actions .accountMenuWrap{flex:0 0 auto}.nav>.actions .accountMenuWrap>#logoutNav{width:auto;min-width:112px;min-height:42px;padding-left:14px;padding-right:14px}.storefrontHeader{padding-top:14px}}
 </style>
 </head>
 <body>
@@ -383,7 +386,7 @@ body:has(.fkProductPage) .footer{background:#101a14;border-top:1px solid #293a30
 <section id="publicChooser" class="fkSpaceChooser wrap"><div class="fkSpaceIntro"><span class="fkLandingEyebrow">BIENVENUE SUR FORMAKECT</span><h1>Deux espaces.<br><em>Une même ambition.</em></h1><p>Choisissez votre univers : apprendre et se former, ou découvrir les produits proposés par des professionnels.</p></div><div class="fkSpaceCards"><button class="fkSpaceCard fkFormationCard" onclick="switchPublicSpace('formation')"><span class="fkSpaceIcon">▤</span><span class="fkSpaceKicker">APPRENDRE & PROGRESSER</span><strong>Espace Formation</strong><small>Découvrez les formations, consultez les fiches et inscrivez-vous directement auprès du formateur.</small><span class="fkSpaceLink">Explorer les formations <b>→</b></span></button><button class="fkSpaceCard fkMarketCard" onclick="showPage('market')"><span class="fkSpaceIcon">◇</span><span class="fkSpaceKicker">ACHETER & DÉCOUVRIR</span><strong>Espace Market</strong><small>Découvrez les produits des vendeurs et commandez directement sur chaque fiche.</small><span class="fkSpaceLink">Explorer le Market <b>→</b></span></button></div><div class="fkSpaceFooter"><strong>FormaKect</strong><span>Apprendre · Transmettre · Entreprendre</span></div></section>
 <section id="publicFormationSpace" class="section wrap hidden"><div class="sectionHead fkFormationHeading"><div><span class="eyebrow" style="color:var(--g)">ESPACE FORMATION</span><h2>Les formations disponibles</h2><p class="muted">Ouvrez une fiche pour consulter le programme et vous inscrire directement.</p></div><button class="btn light" onclick="showPublicHome()">← Accueil</button></div><div id="publicCourses" class="grid"></div></section>
 </main>
-<main id="marketPage" class="hidden"><div class="marketStandalone"><header class="marketStandaloneTop"><a class="fkWordmark" href="#" onclick="event.preventDefault();showPage('home')">FormaKect Market</a><button class="btn light" onclick="showPage('home')">← Accueil</button></header><div id="publicMarket"></div></div></main>
+<main id="marketPage" class="hidden"><div class="marketStandalone"><div id="publicMarket"></div></div></main>
 <section class="section wrap hidden" id="marketAdminPage"><div id="marketAdminContent"></div></section>
 <section class="section wrap hidden" id="appPage"><div class="sectionHead"><div><div class="eyebrow" style="color:var(--g)">Espace personnel</div><h2 id="welcomeTitle">Mon espace</h2><p class="muted" id="welcomeSub"></p></div> </div><div id="dashboardContent"></div></section>
 <section class="section wrap hidden" id="authPage"><div class="panel" style="max-width:650px;margin:20px auto"><div id="authContent"></div></div></section>
