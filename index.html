@@ -360,10 +360,24 @@ body:has(.fkProductPage) .footer{background:#101a14;border-top:1px solid #293a30
  .fkProductOrderCard{border-radius:17px!important}
 }
 
+
+/* Navigation de compte et chargement non bloquant */
+.accountMenuWrap{position:relative;display:inline-flex;align-items:center}
+.accountMenuPanel{position:absolute;right:0;top:calc(100% + 10px);z-index:50;min-width:190px;padding:7px;background:#fff;border:1px solid #e2e9e3;border-radius:13px;box-shadow:0 16px 38px rgba(10,40,25,.18);display:grid;gap:4px}
+.accountMenuPanel button{border:0;background:transparent;text-align:left;padding:11px 13px;border-radius:9px;color:#20382b;font-weight:650}
+.accountMenuPanel button:hover{background:#edf5ef}
+.accountMenuPanel .accountLogout{color:#a83a32}
+.pageLoading{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:30px;text-align:center;color:#234b36;background:#fff;border:1px solid #e5ece6;border-radius:16px}
+.pageLoading small{color:#758279}
+.pageSpinner{width:30px;height:30px;border:3px solid #dce9df;border-top-color:#145c43;border-radius:50%;animation:fkSpin .75s linear infinite}
+@keyframes fkSpin{to{transform:rotate(360deg)}}
+.pageErrorNotice{margin:16px auto;padding:18px;max-width:760px;background:#fff8eb;border:1px solid #f0dfb6;border-radius:14px;color:#61491c}
+.pageErrorNotice p{margin:7px 0 13px}
+@media(max-width:760px){.accountMenuPanel{right:0;min-width:180px}.nav>.actions .accountMenuWrap{flex:1}.nav>.actions .accountMenuWrap>#logoutNav{width:100%;min-height:42px}}
 </style>
 </head>
 <body>
-<header class="header"><div class="wrap nav"><a class="brand" href="#" onclick="showPage('home')" aria-label="FormaKect — accueil"><img src="/logo.svg" alt="" width="34" height="34" style="vertical-align:middle;margin-right:8px;border-radius:9px">Forma<span>Kect</span></a><nav class="navlinks"><a href="#" onclick="event.preventDefault();showPage('home')">Accueil</a><a href="#" onclick="event.preventDefault();switchPublicSpace('formation')">Espace Formation</a><a href="#" onclick="event.preventDefault();showPage('market')">Espace Market</a><a href="#" onclick="event.preventDefault();showPage('dashboard')">Mon espace</a></nav><div class="actions" style="margin:0"><button class="btn outline small" onclick="showPage('login')" id="loginNav">Connexion</button><button class="btn small" onclick="showPage('register')" id="registerNav">Créer un compte</button><button class="btn light small hidden" id="logoutNav" aria-hidden="true" tabindex="-1">Déconnexion</button></div></div></header>
+<header class="header"><div class="wrap nav"><a class="brand" href="#" onclick="showPage('home')" aria-label="FormaKect — accueil"><img src="/logo.svg" alt="" width="34" height="34" style="vertical-align:middle;margin-right:8px;border-radius:9px">Forma<span>Kect</span></a><nav class="navlinks"><a href="#" onclick="event.preventDefault();showPage('home')">Accueil</a><a href="#" onclick="event.preventDefault();switchPublicSpace('formation')">Espace Formation</a><a href="#" onclick="event.preventDefault();showPage('market')">Espace Market</a><a href="#" onclick="event.preventDefault();showPage('dashboard')">Mon espace</a></nav><div class="actions" style="margin:0"><button class="btn outline small" onclick="showPage('login')" id="loginNav">Connexion</button><button class="btn small" onclick="showPage('register')" id="registerNav">Créer un compte</button><div class="accountMenuWrap"><button class="btn light small hidden" id="logoutNav" type="button" onclick="toggleAccountMenu()" aria-haspopup="true" aria-expanded="false">Mon compte ▾</button><div class="accountMenuPanel hidden" id="accountMenuPanel"><button type="button" onclick="toggleAccountMenu(false);showPage('dashboard')">Mon espace</button><button type="button" class="accountLogout" onclick="logout()">Déconnexion</button></div></div></div></div></header>
 <main id="homePage">
 <header class="fkPublicHeader"><a class="fkWordmark" href="#" onclick="event.preventDefault();showPage('home')">FormaKect</a><div class="fkPublicActions"><button class="btn outline" onclick="showPage('login')">Connexion</button><button class="btn green" onclick="showPage('register')">Créer un compte</button></div></header>
 <section id="publicChooser" class="fkSpaceChooser wrap"><div class="fkSpaceIntro"><span class="fkLandingEyebrow">BIENVENUE SUR FORMAKECT</span><h1>Deux espaces.<br><em>Une même ambition.</em></h1><p>Choisissez votre univers : apprendre et se former, ou découvrir les produits proposés par des professionnels.</p></div><div class="fkSpaceCards"><button class="fkSpaceCard fkFormationCard" onclick="switchPublicSpace('formation')"><span class="fkSpaceIcon">▤</span><span class="fkSpaceKicker">APPRENDRE & PROGRESSER</span><strong>Espace Formation</strong><small>Découvrez les formations, consultez les fiches et inscrivez-vous directement auprès du formateur.</small><span class="fkSpaceLink">Explorer les formations <b>→</b></span></button><button class="fkSpaceCard fkMarketCard" onclick="showPage('market')"><span class="fkSpaceIcon">◇</span><span class="fkSpaceKicker">ACHETER & DÉCOUVRIR</span><strong>Espace Market</strong><small>Découvrez les produits des vendeurs et commandez directement sur chaque fiche.</small><span class="fkSpaceLink">Explorer le Market <b>→</b></span></button></div><div class="fkSpaceFooter"><strong>FormaKect</strong><span>Apprendre · Transmettre · Entreprendre</span></div></section>
@@ -383,10 +397,8 @@ body:has(.fkProductPage) .footer{background:#101a14;border-top:1px solid #293a30
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/+esm'
  ];
  let sdk=null,lastError=null;
- for(const source of sources){
-  try{sdk=await import(source);if(typeof sdk.createClient==='function')break;sdk=null;}
-  catch(error){lastError=error;console.warn('FormaKect SDK source indisponible:',source,error);}
- }
+ try{sdk=await Promise.any(sources.map(source=>import(source)));}
+ catch(error){lastError=error;console.error('FormaKect: les deux sources du SDK Supabase sont indisponibles.',error);}
  if(!sdk){
   console.error('FormaKect: impossible de charger le SDK Supabase.',lastError);
   const root=document.getElementById('authContent');
@@ -397,7 +409,7 @@ body:has(.fkProductPage) .footer{background:#101a14;border-top:1px solid #293a30
  }
  window.supabase={createClient:sdk.createClient};
  const script=document.createElement('script');
- script.src='/app.js?v=hybrid-writing-assistant-20261214';
+ script.src='/app.js?v=mobile-fast-navigation-20261219';
  script.onerror=()=>{
   const root=document.getElementById('authContent'),auth=document.getElementById('authPage');
   if(auth)auth.classList.remove('hidden');
