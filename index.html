@@ -376,7 +376,7 @@ body:has(.fkProductPage) .footer{background:#101a14;border-top:1px solid #293a30
 @media(max-width:760px){.accountMenuPanel{right:0;min-width:180px}.nav>.actions .accountMenuWrap{flex:1}.nav>.actions .accountMenuWrap>#logoutNav{width:100%;min-height:42px}}
 
 /* Ajustements correctifs mobile : en-têtes non redondants et compte compact */
-@media(max-width:760px){.nav>.actions .accountMenuWrap{flex:0 0 auto}.nav>.actions .accountMenuWrap>#logoutNav{width:auto;min-width:112px;min-height:42px;padding-left:14px;padding-right:14px}.storefrontHeader{padding-top:14px}}
+@media(max-width:760px){.nav>.actions{position:relative;display:flex;justify-content:flex-start;overflow:visible}.nav>.actions .accountMenuWrap{position:relative;flex:0 0 auto;width:auto}.nav>.actions .accountMenuWrap>#logoutNav{width:auto;min-width:112px;min-height:42px;padding-left:14px;padding-right:14px}.nav>.actions .accountMenuPanel{position:absolute;top:calc(100% + 8px);left:0;right:auto;width:max-content;min-width:190px;max-width:calc(100vw - 32px);z-index:1000}.storefrontHeader{padding-top:14px}}
 </style>
 </head>
 <body>
