@@ -1,6 +1,7 @@
 const sb = window.supabase.createClient("https://gdhhjphajerrqpscuitl.supabase.co", "sb_publishable_ok37McAieop-ePCNGlkIeA_5QFl8lab");
 let current = null;
 let profile = null;
+let pageTransitionId = 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => Number(n||0).toLocaleString('fr-FR')+' FCFA';
 function cleanPublicationDescription(value,...names){const blocked=names.map(x=>String(x||'').trim()).filter(x=>x.length>2);return String(value||'').split(/\r?\n/).map(line=>line.split(/(?<=[.!?])\s+/).filter(sentence=>!/\bFormaKect\b/i.test(sentence)&&!blocked.some(name=>sentence.toLocaleLowerCase().includes(name.toLocaleLowerCase()))).join(' ')).filter(Boolean).join('\n').replace(/\s+([,.;:!?])/g,'$1').replace(/[ \t]{2,}/g,' ').trim();}
@@ -15,9 +16,25 @@ async function fetchAllRows(query,pageSize=500){
  return rows;
 }
 function syncNav(){
- document.getElementById('loginNav').classList.toggle('hidden',!!current);
- document.getElementById('registerNav').classList.toggle('hidden',!!current);
- document.getElementById('logoutNav').classList.add('hidden');
+ const login=document.getElementById('loginNav'),register=document.getElementById('registerNav'),account=document.getElementById('logoutNav');
+ if(login)login.classList.toggle('hidden',!!current);
+ if(register)register.classList.toggle('hidden',!!current);
+ if(account){account.classList.toggle('hidden',!current);account.textContent=(profile?.full_name?profile.full_name.split(' ')[0]:'Mon compte')+' ▾';account.setAttribute('aria-expanded','false');}
+ toggleAccountMenu(false);
+}
+function toggleAccountMenu(force){
+ const panel=document.getElementById('accountMenuPanel'),button=document.getElementById('logoutNav');
+ if(!panel)return;
+ const open=typeof force==='boolean'?force:panel.classList.contains('hidden');
+ panel.classList.toggle('hidden',!open);
+ if(button)button.setAttribute('aria-expanded',String(open));
+}
+function pageLoading(label){
+ return '<div class="pageLoading" role="status" aria-live="polite"><span class="pageSpinner"></span><strong>'+esc(label||'Chargement de votre espace…')+'</strong><small>Veuillez patienter quelques instants.</small></div>';
+}
+function showPageError(root,message,retryLabel='Réessayer'){
+ if(!root)return;
+ root.innerHTML='<div class="pageErrorNotice"><strong>Cette page ne peut pas être affichée pour le moment.</strong><p>'+esc(message||'Une erreur temporaire est survenue.')+'</p><button class="btn green small" onclick="location.reload()">'+esc(retryLabel)+'</button></div>';
 }
 function notice(msg,ok=false,copyUrl=null){const root=document.getElementById('modalRoot');const action=copyUrl?'<button class="btn green" onclick="copyNoticeUrl(\''+String(copyUrl).replace(/'/g,"\'")+'\')">Copier le lien</button>':'<button class="btn green" onclick="closeModal()">Fermer</button>';root.innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div class="modalBox"><button class="close" onclick="closeModal()">×</button><div class="notice '+(ok?'success':'')+'">'+esc(msg)+'</div><p>'+action+'</p></div></div>';}
 async function copyNoticeUrl(url){try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(url);else{const f=document.createElement('textarea');f.value=url;f.style.position='fixed';f.style.opacity='0';document.body.appendChild(f);f.select();const ok=document.execCommand('copy');f.remove();if(!ok)throw new Error('copy');}closeModal();notice('Lien copié. Vous pouvez le partager.',true);}catch(e){closeModal();notice('Copie impossible. Voici le lien : '+url,true);}}
@@ -46,16 +63,28 @@ async function loadProfile(){
  syncNav();
 }
 async function showPage(page,role){
+ const transition=++pageTransitionId;
  ['homePage','appPage','authPage','marketPage','marketAdminPage'].forEach(x=>document.getElementById(x)?.classList.add('hidden'));
  window.activeSpace=page;
- if(page==='home'){document.getElementById('homePage').classList.remove('hidden');showPublicHome();}
- if(page==='market'){document.getElementById('marketPage').classList.remove('hidden');await renderMarket();}
+ if(page==='home'){document.getElementById('homePage').classList.remove('hidden');showPublicHome();return;}
+ if(page==='login'||page==='register'||page==='recover'){document.getElementById('authPage').classList.remove('hidden');renderAuth(page,role);window.scrollTo({top:0,behavior:'instant'});return;}
+ if(page==='market'){document.getElementById('marketPage').classList.remove('hidden');await renderMarket();return;}
  if(page==='marketAdmin'){
-  if(!current||profile?.role!=='Formateur'){return showPage('login');}
-  document.getElementById('marketAdminPage').classList.remove('hidden');await renderMarketAdmin();
+  if(!current||profile?.role!=='Formateur'){await showPage('login');return;}
+  document.getElementById('marketAdminPage').classList.remove('hidden');
+  const root=document.getElementById('marketAdminContent');
+  if(root)root.innerHTML=pageLoading('Ouverture de votre espace Market…');
+  try{await renderMarketAdmin();}catch(error){if(transition===pageTransitionId)showPageError(root,error.message);}
+  return;
  }
- if(page==='dashboard'){if(!current){return showPage('login');}document.getElementById('appPage').classList.remove('hidden');await renderDashboard();}
- if(page==='login'||page==='register'||page==='recover'){document.getElementById('authPage').classList.remove('hidden');renderAuth(page,role);}
+ if(page==='dashboard'){
+  if(!current){await showPage('login');return;}
+  document.getElementById('appPage').classList.remove('hidden');
+  const root=document.getElementById('dashboardContent');
+  if(root)root.innerHTML=pageLoading(profile?.role==='Apprenant'?'Ouverture de votre espace apprenant…':'Chargement de votre espace professionnel…');
+  try{await renderDashboard();}catch(error){console.error('FormaKect: chargement du tableau de bord',error);if(transition===pageTransitionId)showPageError(root,error.message);}
+  return;
+ }
 }
 // Expose navigation globally and bind the primary actions explicitly.
 window.showPage = showPage;
@@ -89,7 +118,7 @@ async function renderMarket(){
  const el=document.getElementById('publicMarket');if(!el)return;
  el.innerHTML='<div class="marketLoading">Ouverture de la boutique…</div>';
  let data;
- try{data=await fetchAllRows(sb.from('offerings').select('id,title,kind,description,price,old_price,slug,image_url,image_urls,stock,teacher_id').eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}));}
+ try{data=await sb.from('offerings').select('id,title,kind,description,price,old_price,slug,image_url,image_urls,stock,teacher_id').eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}).limit(60);}
  catch(error){el.innerHTML='<div class="marketLoading">Impossible de charger la boutique. '+esc(error.message)+'</div>';return;}
  window.marketCatalog=data;
  el.innerHTML='<div class="shopifyStorefront"><header class="storefrontHeader"><a class="storefrontLogo" href="#" onclick="event.preventDefault();showPage(\'home\')">FormaKect<span>MARKET</span></a><div class="storefrontSearch"><span>⌕</span><input id="marketSearch" type="search" placeholder="Rechercher un produit…" oninput="filterMarketCatalog()"></div><div class="storefrontHeaderActions"><span class="storefrontSecure">Boutiques indépendantes · Commande directe</span><button class="storefrontAccount" onclick="showPage(\'dashboard\')">Mon espace</button></div></header><nav class="storefrontCategories"><button class="active" data-market-filter="all" onclick="setMarketFilter(\'all\')">Tout découvrir</button><button data-market-filter="Article" onclick="setMarketFilter(\'Article\')">Produits</button></nav><section class="storefrontHero"><div class="storefrontHeroCopy"><span>LA SÉLECTION FORMAKECT</span><h1>De belles découvertes.<br><em>Des vendeurs passionnés.</em></h1><p>Découvrez des produits proposés par des professionnels et commandez directement auprès de leurs boutiques.</p><a href="#marketCollections" class="storefrontHeroButton">Explorer la boutique <b>→</b></a></div><div class="storefrontHeroArt"><div class="storefrontHeroDisc">F</div><div class="storefrontHeroTag">LOCAL · CRÉATIF · AUTHENTIQUE</div></div></section><section class="storefrontBenefits"><div><b>✦</b><span><strong>Des offres sélectionnées</strong><small>Produits de vendeurs</small></span></div><div><b>◇</b><span><strong>Commande directe</strong><small>Sur la fiche de chaque article</small></span></div><div><b>↗</b><span><strong>Des boutiques à découvrir</strong><small>Des professionnels indépendants</small></span></div></section><section class="storefrontCollection" id="marketCollections"><div class="storefrontSectionHeading"><div><span>À DÉCOUVRIR</span><h2>Les produits du moment</h2><p>Une sélection des dernières publications.</p></div><small id="marketProductCount"></small></div><div id="marketProductGrid" class="storefrontGrid"></div></section><footer class="storefrontFooter"><b>FormaKect Market</b><span>Découvrez les boutiques. Contactez les vendeurs. Commandez en toute simplicité.</span></footer></div>';
@@ -133,7 +162,7 @@ window.showPublicHome=showPublicHome;
 async function renderCourses(){
  const el=document.getElementById('publicCourses');el.innerHTML='<div class="empty">Chargement des formations…</div>';
  let data;
- try{data=await fetchAllRows(sb.from('courses').select('id,title,category,description,price,fee,teacher_id,slug,poster_url,start_date,end_date,enrollment_deadline').eq('status','Publié').order('created_at',{ascending:false}));}
+ try{data=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id,slug,poster_url,start_date,end_date,enrollment_deadline').eq('status','Publié').order('created_at',{ascending:false}).limit(60);}
  catch(error){el.innerHTML='<div class="empty">Impossible de charger les formations : '+esc(error.message)+'</div>';return;}
  el.innerHTML=data.length?data.map(c=>'<article class="card">'+(c.poster_url?'<a class="cardImageLink" href="/formation/'+encodeURIComponent(c.slug)+'" aria-label="Ouvrir la fiche formation '+esc(c.title)+'"><img src="'+esc(c.poster_url)+'" alt="Affiche de '+esc(c.title)+'" style="width:100%;height:180px;object-fit:cover;border-radius:10px;display:block"></a>':'')+'<span class="tag">Formation</span><h3>'+esc(c.title)+'</h3><p class="muted">'+esc(c.description||'')+'</p><div class="price">'+money(c.price)+'</div><p class="smalltext">Du '+esc(c.start_date||'à préciser')+' au '+esc(c.end_date||'à préciser')+'</p><a class="btn green" href="/formation/'+encodeURIComponent(c.slug)+'">Voir la formation</a></article>').join(''):'<div class="empty" style="grid-column:1/-1">Aucune formation publiée pour le moment.</div>';
 }
@@ -240,7 +269,7 @@ async function completePasswordRecovery(e){
  const {error}=await sb.auth.updateUser({password});if(error){notice('Modification impossible : '+error.message);return;}
  notice('Mot de passe modifié. Vous pouvez maintenant vous connecter.',true);await sb.auth.signOut();current=null;profile=null;syncNav();showPage('login');
 }
-async function logout(){await sb.auth.signOut();current=null;profile=null;syncNav();showPage('home');}
+async function logout(){toggleAccountMenu(false);await sb.auth.signOut();current=null;profile=null;syncNav();await showPage('home');}
 async function renderDashboard(){
  document.getElementById('welcomeTitle').textContent=profile.role==='Apprenant'?'Mon espace':'Bonjour '+profile.full_name;
  document.getElementById('welcomeSub').textContent=profile.role==='Apprenant'?'':(current.email||'');
@@ -250,14 +279,14 @@ async function renderDashboard(){
 async function renderTeacher(root){
  let courses=[],offers=[];
  try{[courses,offers]=await Promise.all([
-  fetchAllRows(sb.from('courses').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false})),
-  fetchAllRows(sb.from('offerings').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}))
+  sb.from('courses').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100),
+  sb.from('offerings').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100)
  ]);}
  catch(error){root.innerHTML='<div class="notice dangerNote">Impossible de charger votre espace. '+esc(error.message)+'</div>';return;}
  const ids=courses.map(c=>c.id);let enrs=[];
- if(ids.length){const r=await sb.from('enrollments').select('*,profiles(full_name,phone)').in('course_id',ids).order('created_at',{ascending:false});if(r.error){root.innerHTML='<div class="notice dangerNote">Erreur de chargement des inscriptions.</div>';return;}enrs=r.data||[];}
+ if(ids.length){const r=await sb.from('enrollments').select('*,profiles(full_name,phone)').in('course_id',ids).order('created_at',{ascending:false}).limit(200);if(r.error){root.innerHTML='<div class="notice dangerNote">Erreur de chargement des inscriptions.</div>';return;}enrs=r.data||[];}
  const offerIds=offers.map(o=>o.id);let orders=[];
- if(offerIds.length){const r=await sb.from('orders').select('*').in('offering_id',offerIds).order('created_at',{ascending:false});if(r.error){root.innerHTML='<div class="notice dangerNote">Erreur de chargement des commandes.</div>';return;}orders=r.data||[];}
+ if(offerIds.length){const r=await sb.from('orders').select('*').in('offering_id',offerIds).order('created_at',{ascending:false}).limit(200);if(r.error){root.innerHTML='<div class="notice dangerNote">Erreur de chargement des commandes.</div>';return;}orders=r.data||[];}
  const isTrainer=profile.role==='Formateur';
  if(profile.role==='Vendeur'){window.teacherData={courses,offers,enrs,orders};renderSellerWorkspace(root);return;}
  root.innerHTML='<div class="proWorkspace"><header class="proWelcome"><div><span class="proEyebrow">ESPACE FORMATION</span><h1>Bonjour '+esc(profile.full_name||'')+'</h1><p>Gérez vos formations, vos apprenants et vos attestations.</p></div><div class="actions"><button class="btn light" onclick="showPage(\'marketAdmin\')">Gérer mon Espace Market ↗</button><button class="btn light" onclick="showTeacherTab(\'portfolio\')">Voir ma vitrine ↗</button></div></header><nav class="proNav" aria-label="Navigation espace formateur"><button class="proNavItem active" data-tab="overview" onclick="showTeacherTab(\'overview\')"><span class="proNavIcon">⌂</span><span class="proNavText">Accueil</span></button><button class="proNavItem" data-tab="formations" onclick="showTeacherTab(\'formations\')"><span class="proNavIcon">▤</span><span class="proNavText">Formations</span></button><button class="proNavItem" data-tab="apprenants" onclick="showTeacherTab(\'apprenants\')"><span class="proNavIcon">♙</span><span class="proNavText">Apprenants</span></button><button class="proNavItem" data-tab="deliberations" onclick="showTeacherTab(\'deliberations\')"><span class="proNavIcon">▣</span><span class="proNavText">Attestations</span></button><button class="proNavItem" data-tab="portfolio" onclick="showTeacherTab(\'portfolio\')"><span class="proNavIcon">◎</span><span class="proNavText">Profil</span></button></nav><main class="proContent"><div id="teacherTabContent"></div></main></div>';
@@ -267,20 +296,24 @@ async function renderTeacher(root){
 function renderSellerWorkspace(root){
  const d=window.teacherData||{offers:[],orders:[]};
  const products=d.offers.filter(x=>x.kind==='Article');
- root.innerHTML='<div class="shopifyAdmin"><aside class="shopifySidebar"><a class="shopifyAdminBrand" href="#" onclick="event.preventDefault();showPage(\'dashboard\')"><span class="shopifyBrandMark">F</span><span>FormaKect<small>ESPACE VENDEUR</small></span></a><div class="shopifyStoreIdentity"><span class="shopifyStoreAvatar">'+esc((profile.full_name||'V').slice(0,1).toUpperCase())+'</span><span><b>'+esc(profile.full_name||'Ma boutique')+'</b><small>Ma boutique</small></span></div><nav class="shopifySideNav"><button class="active" data-tab="overview" onclick="showTeacherTab(\'overview\')"><span>⌂</span> Vue d’ensemble</button><button data-tab="articles" onclick="showTeacherTab(\'articles\')"><span>▣</span> Produits <i>'+d.offers.filter(x=>x.kind==='Article').length+'</i></button><button data-tab="commandes" onclick="showTeacherTab(\'commandes\')"><span>▤</span> Commandes <i>'+d.orders.length+'</i></button><button data-tab="portfolio" onclick="showTeacherTab(\'portfolio\')"><span>◎</span> Boutique et profil</button></nav><div class="shopifySidebarBottom"><button onclick="showPage(\'market\')">↗ Explorer le Market</button><button onclick="logout()">Déconnexion</button></div></aside><section class="shopifyAdminMain"><header class="shopifyAdminTop"><div><span class="shopifyAdminKicker">ESPACE COMMERCIAL</span><h1>Bonjour '+esc(profile.full_name||'')+'</h1></div><button class="btn green" onclick="showTeacherTab(\'articles\')">＋ Ajouter une publication</button></header><div class="shopifyAdminContent"><div id="teacherTabContent"></div></div></section></div>';
+ root.innerHTML='<div class="shopifyAdmin"><aside class="shopifySidebar"><a class="shopifyAdminBrand" href="#" onclick="event.preventDefault();showPage(\'dashboard\')"><span class="shopifyBrandMark">F</span><span>FormaKect<small>ESPACE VENDEUR</small></span></a><div class="shopifyStoreIdentity"><span class="shopifyStoreAvatar">'+esc((profile.full_name||'V').slice(0,1).toUpperCase())+'</span><span><b>'+esc(profile.full_name||'Ma boutique')+'</b><small>Ma boutique</small></span></div><nav class="shopifySideNav"><button class="active" data-tab="overview" onclick="showTeacherTab(\'overview\')"><span>⌂</span> Vue d’ensemble</button><button data-tab="articles" onclick="showTeacherTab(\'articles\')"><span>▣</span> Produits <i>'+d.offers.filter(x=>x.kind==='Article').length+'</i></button><button data-tab="commandes" onclick="showTeacherTab(\'commandes\')"><span>▤</span> Commandes <i>'+d.orders.length+'</i></button><button data-tab="portfolio" onclick="showTeacherTab(\'portfolio\')"><span>◎</span> Boutique et profil</button></nav><div class="shopifySidebarBottom"><button onclick="showPage(\'market\')">↗ Explorer le Market</button></div></aside><section class="shopifyAdminMain"><header class="shopifyAdminTop"><div><span class="shopifyAdminKicker">ESPACE COMMERCIAL</span><h1>Bonjour '+esc(profile.full_name||'')+'</h1></div><button class="btn green" onclick="showTeacherTab(\'articles\')">＋ Ajouter une publication</button></header><div class="shopifyAdminContent"><div id="teacherTabContent"></div></div></section></div>';
  showTeacherTab('overview');
 }
 async function renderMarketAdmin(){
  if(profile?.role!=='Formateur'){notice('Cet espace est réservé aux formateurs.');return;}
  window.activeSpace='marketAdmin';
- let offers=[],allOrders=[];
- try{[offers,allOrders]=await Promise.all([
-  fetchAllRows(sb.from('offerings').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false})),
-  fetchAllRows(sb.from('orders').select('*').order('created_at',{ascending:false}))
- ]);}
- catch(error){document.getElementById('marketAdminContent').innerHTML='<div class="notice dangerNote">Impossible de charger votre Espace Market : '+esc(error.message)+'</div>';return;}
- const ownedIds=offers.map(x=>x.id);
- const orders=allOrders.filter(x=>ownedIds.includes(x.offering_id));
+ let offers=[],orders=[];
+ try{
+  const offerResult=await sb.from('offerings').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100);
+  if(offerResult.error)throw offerResult.error;
+  offers=offerResult.data||[];
+  const ownedIds=offers.map(x=>x.id);
+  if(ownedIds.length){
+   const orderResult=await sb.from('orders').select('*').in('offering_id',ownedIds).order('created_at',{ascending:false}).limit(200);
+   if(orderResult.error)throw orderResult.error;
+   orders=orderResult.data||[];
+  }
+ }catch(error){document.getElementById('marketAdminContent').innerHTML='<div class="notice dangerNote">Impossible de charger votre Espace Market : '+esc(error.message)+'</div>';return;}
  window.teacherData={...(window.teacherData||{}),offers,orders};
  document.getElementById('marketAdminContent').innerHTML='<div class="proWorkspace"><header class="proWelcome"><div><span class="proEyebrow">ESPACE COMMERCIAL</span><h1>Mon Espace Market</h1><p>Gérez vos produits et vos commandes sans mélanger cet espace avec vos formations.</p></div><div class="actions"><button class="btn light" onclick="showPage(\'market\')">Voir le Market public ↗</button><button class="btn light" onclick="showPage(\'dashboard\')">Retour à Espace Formation</button></div></header><nav class="proNav"><button class="proNavItem active" data-tab="articles" onclick="showTeacherTab(\'articles\')">Publications</button><button class="proNavItem" data-tab="commandes" onclick="showTeacherTab(\'commandes\')">Commandes</button></nav><main class="proContent"><div id="teacherTabContent"></div></main></div>';
  showTeacherTab('articles');
@@ -303,7 +336,7 @@ async function showTeacherTab(tab){
  if(tab==='portfolio'){
  const {data:p}=await sb.from('teacher_public_profiles').select('*').eq('teacher_id',current.id).maybeSingle();
  const slug=p?.public_slug||makeSlug(profile.full_name)+'-'+current.id.slice(0,6);
- root.innerHTML='<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3>Mon profil public / portfolio</h3><button class="btn light small" onclick="logout()">Déconnexion</button></div><p>Cette page présente votre activité et rassemble automatiquement vos produits et formations publiés.</p><form onsubmit="saveTeacherPortfolio(event)"><div class="formGrid"><div class="field full"><label>Nom affiché</label><input id="tpName" value="'+esc(p?.display_name||profile.full_name)+'" required></div><div class="field"><label>Votre métier / spécialité</label><input id="tpProfession" value="'+esc(p?.profession||'')+'" placeholder="Ex. Graphiste, formateur en informatique"></div><div class="field"><label>Ville</label><input id="tpCity" value="'+esc(p?.city||'')+'" placeholder="Ex. Cotonou"></div><div class="field full"><label>Présentation / biographie</label><textarea id="tpBio" placeholder="Présentez votre expérience, vos compétences et vos réalisations">'+esc(p?.bio||'')+'</textarea></div><div class="field full"><label>Nom du centre ou de l’établissement (facultatif)</label><input id="tpOrganization" value="'+esc(p?.organization_name||'')+'" placeholder="Ex. Centre de formation professionnelle ..."></div><div class="field"><label>Qualité du signataire</label><select id="tpSignerTitle"><option '+((p?.signer_title||'Formateur')==='Formateur'?'selected':'')+'>Formateur</option><option '+(p?.signer_title==='Directeur'?'selected':'')+'>Directeur</option><option '+(p?.signer_title==='Directrice'?'selected':'')+'>Directrice</option><option '+(p?.signer_title==='Président'?'selected':'')+'>Président</option><option '+(p?.signer_title==='Présidente'?'selected':'')+'>Présidente</option><option '+(p?.signer_title==='Responsable pédagogique'?'selected':'')+'>Responsable pédagogique</option><option '+(p?.signer_title==='Coordonnateur'?'selected':'')+'>Coordonnateur</option><option '+(p?.signer_title==='Fondatrice'?'selected':'')+'>Fondatrice</option></select></div><div class="field full"><label>Signature numérique (PNG/JPG)</label><input id="tpSignatureFile" type="file" accept="image/png,image/jpeg"><input type="hidden" id="tpSignatureUrl" value="'+esc(p?.signature_url||'')+'"><p><button type="button" class="btn light small" onclick="generateTeacherSignature()">Générer une signature manuscrite avec mon nom</button></p><img id="tpSignaturePreview" src="'+esc(p?.signature_url||'')+'" style="max-width:240px;max-height:90px;object-fit:contain;'+(p?.signature_url?'':'display:none;')+'"></div><div class="field full"><label>Photo de profil (facultatif)</label><input id="tpAvatar" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"></div><div class="field full"><label>Adresse personnalisée</label><input value="'+esc(slug)+'" disabled><small class="muted">Elle sera utilisée dans votre lien public.</small></div></div><p><button class="btn green">Enregistrer mon profil public</button></p></form>'+(p?'<p><button class="btn light" onclick="copyPublicLink(\'formateur\',\''+esc(p.public_slug)+'\')">Copier le lien de mon portfolio</button></p>':'<p class="muted smalltext">Enregistrez votre profil pour créer votre lien public.</p>')+'</div>';
+ root.innerHTML='<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3>Mon profil public / portfolio</h3></div><p>Cette page présente votre activité et rassemble automatiquement vos produits et formations publiés.</p><form onsubmit="saveTeacherPortfolio(event)"><div class="formGrid"><div class="field full"><label>Nom affiché</label><input id="tpName" value="'+esc(p?.display_name||profile.full_name)+'" required></div><div class="field"><label>Votre métier / spécialité</label><input id="tpProfession" value="'+esc(p?.profession||'')+'" placeholder="Ex. Graphiste, formateur en informatique"></div><div class="field"><label>Ville</label><input id="tpCity" value="'+esc(p?.city||'')+'" placeholder="Ex. Cotonou"></div><div class="field full"><label>Présentation / biographie</label><textarea id="tpBio" placeholder="Présentez votre expérience, vos compétences et vos réalisations">'+esc(p?.bio||'')+'</textarea></div><div class="field full"><label>Nom du centre ou de l’établissement (facultatif)</label><input id="tpOrganization" value="'+esc(p?.organization_name||'')+'" placeholder="Ex. Centre de formation professionnelle ..."></div><div class="field"><label>Qualité du signataire</label><select id="tpSignerTitle"><option '+((p?.signer_title||'Formateur')==='Formateur'?'selected':'')+'>Formateur</option><option '+(p?.signer_title==='Directeur'?'selected':'')+'>Directeur</option><option '+(p?.signer_title==='Directrice'?'selected':'')+'>Directrice</option><option '+(p?.signer_title==='Président'?'selected':'')+'>Président</option><option '+(p?.signer_title==='Présidente'?'selected':'')+'>Présidente</option><option '+(p?.signer_title==='Responsable pédagogique'?'selected':'')+'>Responsable pédagogique</option><option '+(p?.signer_title==='Coordonnateur'?'selected':'')+'>Coordonnateur</option><option '+(p?.signer_title==='Fondatrice'?'selected':'')+'>Fondatrice</option></select></div><div class="field full"><label>Signature numérique (PNG/JPG)</label><input id="tpSignatureFile" type="file" accept="image/png,image/jpeg"><input type="hidden" id="tpSignatureUrl" value="'+esc(p?.signature_url||'')+'"><p><button type="button" class="btn light small" onclick="generateTeacherSignature()">Générer une signature manuscrite avec mon nom</button></p><img id="tpSignaturePreview" src="'+esc(p?.signature_url||'')+'" style="max-width:240px;max-height:90px;object-fit:contain;'+(p?.signature_url?'':'display:none;')+'"></div><div class="field full"><label>Photo de profil (facultatif)</label><input id="tpAvatar" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"></div><div class="field full"><label>Adresse personnalisée</label><input value="'+esc(slug)+'" disabled><small class="muted">Elle sera utilisée dans votre lien public.</small></div></div><p><button class="btn green">Enregistrer mon profil public</button></p></form>'+(p?'<p><button class="btn light" onclick="copyPublicLink(\'formateur\',\''+esc(p.public_slug)+'\')">Copier le lien de mon portfolio</button></p>':'<p class="muted smalltext">Enregistrez votre profil pour créer votre lien public.</p>')+'</div>';
  const editForm=root.querySelector('form');if(editForm){editForm.hidden=true;root.insertAdjacentHTML('afterbegin','<div class="dashHead"><div><h2>Mon portfolio public</h2><p class="muted">Votre profil professionnel visible par vos clients et apprenants.</p></div><button type="button" class="btn green" onclick="this.closest(\'.dashHead\').nextElementSibling.querySelector(\'form\').hidden=false">Modifier mon profil</button></div>');}
  return;
  }
@@ -480,7 +513,7 @@ async function renderPublicDetail(){
   const {data:p,error}=await sb.from('teacher_public_profiles').select('*').eq('public_slug',slug).single();
   if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Ce portfolio est introuvable.</div><a href="/">Retour à FormaKect</a></section>';return true;}
   let portfolioOffers=[],portfolioCourses=[];
-  try{[portfolioOffers,portfolioCourses]=await Promise.all([fetchAllRows(sb.from('offerings').select('*').eq('teacher_id',p.teacher_id).eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false})),fetchAllRows(sb.from('courses').select('*').eq('teacher_id',p.teacher_id).eq('status','Publié').order('created_at',{ascending:false}))]);}
+  try{[portfolioOffers,portfolioCourses]=await Promise.all([sb.from('offerings').select('*').eq('teacher_id',p.teacher_id).eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}).limit(50),sb.from('courses').select('*').eq('teacher_id',p.teacher_id).eq('status','Publié').order('created_at',{ascending:false}).limit(50)]);}
   catch(error){root.innerHTML='<section class="section wrap"><div class="empty">Impossible de charger ce portfolio : '+esc(error.message)+'</div></section>';return true;}
   const cards=portfolioOffers.map(x=>'<article class="card">'+(x.image_url?'<a class="cardImageLink" href="/produit/'+encodeURIComponent(x.slug)+'" aria-label="Ouvrir la fiche '+esc(x.title)+'"><img src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px;display:block"></a>':'')+'<span class="tag">'+esc(x.kind)+'</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/produit/'+encodeURIComponent(x.slug)+'">Voir et commander</a></article>').join('');
   const courses=portfolioCourses.map(x=>'<article class="card">'+(x.poster_url?'<a class="cardImageLink" href="/formation/'+encodeURIComponent(x.slug)+'" aria-label="Ouvrir la fiche formation '+esc(x.title)+'"><img src="'+esc(x.poster_url)+'" alt="Affiche de '+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px;display:block"></a>':'')+'<span class="tag">Formation</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/formation/'+encodeURIComponent(x.slug)+'">Voir et s’inscrire</a></article>').join('');
@@ -627,7 +660,7 @@ function learnerPaymentDetails(course){
  return '<div class="panel" style="margin-top:12px"><h4>Coordonnées de paiement du formateur</h4><p><b>Opérateur :</b> '+esc(operator||'Non précisé')+'</p><p><b>Numéro :</b> '+esc(phone||'Non renseigné')+'</p><p><b>Nom du titulaire :</b> '+esc(holder||'Non renseigné')+'</p><p class="muted smalltext">Effectuez le paiement uniquement sur ces coordonnées, puis transmettez la référence de transaction au formateur si elle vous est demandée.</p></div>';
 }
 async function renderLearner(root){
- const {data:my=[],error}=await sb.from('enrollments').select('*,courses(title,fee,operator,pay_phone,pay_name)').eq('learner_id',current.id).order('created_at',{ascending:false});
+ const {data:my=[],error}=await sb.from('enrollments').select('*,courses(title,fee,operator,pay_phone,pay_name)').eq('learner_id',current.id).order('created_at',{ascending:false}).limit(100);
  if(error){root.innerHTML='<div class="notice dangerNote">Impossible de charger vos inscriptions.</div>';return;}
  const certResult=my.length?await sb.from('certificates').select('*').in('enrollment_id',my.map(x=>x.id)): {data:[],error:null};
  if(certResult.error){root.innerHTML='<div class="notice dangerNote">Impossible de charger vos attestations.</div>';return;}
@@ -686,10 +719,10 @@ sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!curr
 (async()=>{
  let confirmationHandled=false;
  try{confirmationHandled=await handleEmailConfirmation();}
- catch(error){console.error('FormaKect: échec du lien de confirmation',error);syncNav();notice('Le lien de confirmation est invalide ou expiré. Demandez un nouveau lien uniquement si votre compte exige une confirmation.');confirmationHandled=true;}
+ catch(error){console.error('FormaKect: échec du lien de confirmation',error);syncNav();showPageError(document.getElementById('homePage'),'Le lien de confirmation est invalide ou expiré. Vous pouvez vous connecter si votre compte est déjà activé.');confirmationHandled=true;}
  try{await loadProfile();}
- catch(error){console.error('FormaKect: erreur de chargement du profil',error);syncNav();notice('Impossible de charger votre espace : '+(error?.message||'erreur de connexion au service. Réessayez.'));await showPage('login');return;}
+ catch(error){console.error('FormaKect: erreur de chargement du profil',error);syncNav();document.getElementById('homePage')?.classList.remove('hidden');showPageError(document.getElementById('homePage'),'Connexion au service temporairement indisponible. '+(error?.message||'Réessayez dans un instant.'));return;}
  if(confirmationHandled){syncNav();await showPage('login');return;}
  try{if(await renderPublicDetail())return;if(current)await showPage('dashboard');else await showPage('home');}
- catch(error){console.error('FormaKect: erreur pendant le chargement de la page',error);notice('La page n’a pas pu être chargée. Actualisez puis réessayez.');if(!current)await showPage('home');}
+ catch(error){console.error('FormaKect: erreur pendant le chargement de la page',error);const home=document.getElementById('homePage');home?.classList.remove('hidden');showPageError(home,'Le chargement a rencontré une erreur temporaire. '+(error?.message||'Vérifiez votre connexion puis réessayez.'));}
 })();
