@@ -162,9 +162,11 @@ function switchPublicSpace(space){
 window.showPublicHome=showPublicHome;
 async function renderCourses(){
  const el=document.getElementById('publicCourses');el.innerHTML='<div class="empty">Chargement des formations…</div>';
- let data;
- try{data=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id,slug,poster_url,start_date,end_date,enrollment_deadline').eq('status','Publié').order('created_at',{ascending:false}).limit(60);}
+ let result;
+ try{result=await sb.from('courses').select('id,title,category,description,price,fee,teacher_id,slug,poster_url,start_date,end_date,enrollment_deadline').eq('status','Publié').order('created_at',{ascending:false}).limit(60);}
  catch(error){el.innerHTML='<div class="empty">Impossible de charger les formations : '+esc(error.message)+'</div>';return;}
+ if(result.error){el.innerHTML='<div class="empty">Impossible de charger les formations : '+esc(result.error.message)+'</div>';return;}
+ const data=Array.isArray(result.data)?result.data:[];
  el.innerHTML=data.length?data.map(c=>'<article class="card">'+(c.poster_url?'<a class="cardImageLink" href="/formation/'+encodeURIComponent(c.slug)+'" aria-label="Ouvrir la fiche formation '+esc(c.title)+'"><img src="'+esc(c.poster_url)+'" alt="Affiche de '+esc(c.title)+'" style="width:100%;height:180px;object-fit:cover;border-radius:10px;display:block"></a>':'')+'<span class="tag">Formation</span><h3>'+esc(c.title)+'</h3><p class="muted">'+esc(c.description||'')+'</p><div class="price">'+money(c.price)+'</div><p class="smalltext">Du '+esc(c.start_date||'à préciser')+' au '+esc(c.end_date||'à préciser')+'</p><a class="btn green" href="/formation/'+encodeURIComponent(c.slug)+'">Voir la formation</a></article>').join(''):'<div class="empty" style="grid-column:1/-1">Aucune formation publiée pour le moment.</div>';
 }
 function renderAuth(mode,role){
@@ -519,8 +521,16 @@ async function renderPublicDetail(){
   const {data:p,error}=await sb.from('teacher_public_profiles').select('*').eq('public_slug',slug).single();
   if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Ce portfolio est introuvable.</div><a href="/">Retour à FormaKect</a></section>';return true;}
   let portfolioOffers=[],portfolioCourses=[];
-  try{[portfolioOffers,portfolioCourses]=await Promise.all([sb.from('offerings').select('*').eq('teacher_id',p.teacher_id).eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}).limit(50),sb.from('courses').select('*').eq('teacher_id',p.teacher_id).eq('status','Publié').order('created_at',{ascending:false}).limit(50)]);}
-  catch(error){root.innerHTML='<section class="section wrap"><div class="empty">Impossible de charger ce portfolio : '+esc(error.message)+'</div></section>';return true;}
+  try{
+   const [offerResult,courseResult]=await Promise.all([
+    sb.from('offerings').select('*').eq('teacher_id',p.teacher_id).eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}).limit(50),
+    sb.from('courses').select('*').eq('teacher_id',p.teacher_id).eq('status','Publié').order('created_at',{ascending:false}).limit(50)
+   ]);
+   if(offerResult.error)throw offerResult.error;
+   if(courseResult.error)throw courseResult.error;
+   portfolioOffers=Array.isArray(offerResult.data)?offerResult.data:[];
+   portfolioCourses=Array.isArray(courseResult.data)?courseResult.data:[];
+  }catch(error){root.innerHTML='<section class="section wrap"><div class="empty">Impossible de charger ce portfolio : '+esc(error.message)+'</div></section>';return true;}
   const cards=portfolioOffers.map(x=>'<article class="card">'+(x.image_url?'<a class="cardImageLink" href="/produit/'+encodeURIComponent(x.slug)+'" aria-label="Ouvrir la fiche '+esc(x.title)+'"><img src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px;display:block"></a>':'')+'<span class="tag">'+esc(x.kind)+'</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/produit/'+encodeURIComponent(x.slug)+'">Voir et commander</a></article>').join('');
   const courses=portfolioCourses.map(x=>'<article class="card">'+(x.poster_url?'<a class="cardImageLink" href="/formation/'+encodeURIComponent(x.slug)+'" aria-label="Ouvrir la fiche formation '+esc(x.title)+'"><img src="'+esc(x.poster_url)+'" alt="Affiche de '+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px;display:block"></a>':'')+'<span class="tag">Formation</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/formation/'+encodeURIComponent(x.slug)+'">Voir et s’inscrire</a></article>').join('');
   root.innerHTML='<section class="section wrap"><div class="panel" style="text-align:center;padding:30px">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" style="width:120px;height:120px;object-fit:cover;border-radius:50%;margin:auto">':'')+'<h1>'+esc(p.display_name)+'</h1><p class="tag">'+esc(p.profession||'Professionnel')+(p.city?' · '+esc(p.city):'')+'</p><p style="max-width:720px;margin:12px auto">'+esc(p.bio||'Découvrez mes réalisations, produits et formations.')+'</p><button class="btn light" onclick="copyPublicLink(\'formateur\',\''+esc(p.public_slug)+'\')">Partager ce portfolio</button></div><h2 style="margin-top:28px">Mes produits</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">'+(cards||'<div class="empty">Aucun produit publié.</div>')+'</div><h2 style="margin-top:28px">Mes formations</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">'+(courses||'<div class="empty">Aucune formation publiée.</div>')+'</div><p style="text-align:center;margin-top:28px"><a href="/">Découvrir FormaKect</a></p></section>';
@@ -542,6 +552,9 @@ async function renderPublicDetail(){
   const {data:c,error}=await sb.from('courses').select('*').eq('slug',slug).eq('status','Publié').single();
   if(error||!c){root.innerHTML='<section class="section wrap"><div class="empty">Cette formation n’est plus disponible.</div><a href="/">Retour à FormaKect</a></section>';return true;}
   const courseDescription=cleanPublicationDescription(c.description);
+  const {data:courseOwner,error:ownerError}=await sb.from('teacher_public_profiles').select('display_name,organization_name').eq('teacher_id',c.teacher_id).maybeSingle();
+  if(ownerError)console.warn('FormaKect: nom du formateur indisponible',ownerError);
+  const courseOwnerName=courseOwner?.organization_name||courseOwner?.display_name||'Formateur FormaKect';
   const closed=c.enrollment_deadline&&new Date(c.enrollment_deadline+'T23:59:59')<new Date();
   const fmtDate=value=>{if(!value)return 'À préciser';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?value:new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric'}).format(d);};
   const poster=c.poster_url?'<img class="coursePoster" src="'+esc(c.poster_url)+'" alt="Affiche de '+esc(c.title)+'">':'<div class="coursePosterFallback"><div><div style="font-size:13px;letter-spacing:2px;font-weight:800">FORMATION</div><div style="font-size:25px;font-weight:850;margin-top:8px">'+esc(c.title)+'</div></div></div>';
@@ -666,8 +679,9 @@ function learnerPaymentDetails(course){
  return '<div class="panel" style="margin-top:12px"><h4>Coordonnées de paiement du formateur</h4><p><b>Opérateur :</b> '+esc(operator||'Non précisé')+'</p><p><b>Numéro :</b> '+esc(phone||'Non renseigné')+'</p><p><b>Nom du titulaire :</b> '+esc(holder||'Non renseigné')+'</p><p class="muted smalltext">Effectuez le paiement uniquement sur ces coordonnées, puis transmettez la référence de transaction au formateur si elle vous est demandée.</p></div>';
 }
 async function renderLearner(root){
- const {data:my=[],error}=await sb.from('enrollments').select('*,courses(title,fee,operator,pay_phone,pay_name)').eq('learner_id',current.id).order('created_at',{ascending:false}).limit(100);
+ const {data:myData,error}=await sb.from('enrollments').select('*,courses(title,fee,operator,pay_phone,pay_name)').eq('learner_id',current.id).order('created_at',{ascending:false}).limit(100);
  if(error){root.innerHTML='<div class="notice dangerNote">Impossible de charger vos inscriptions.</div>';return;}
+ const my=Array.isArray(myData)?myData:[];
  const certResult=my.length?await sb.from('certificates').select('*').in('enrollment_id',my.map(x=>x.id)): {data:[],error:null};
  if(certResult.error){root.innerHTML='<div class="notice dangerNote">Impossible de charger vos attestations.</div>';return;}
  const learnerCertificates=certResult.data||[],valid=my.filter(e=>e.status==='Validée').length,pending=my.filter(e=>e.status==='À vérifier').length;
