@@ -18,7 +18,16 @@ export default async function handler(req, res) {
   const item=rows[0],clean=s=>String(s||"").replace(/[<>&"]/g,"");
   const title=clean(item[titleField]||"FormaKect"),description=clean(item[descriptionField]||"Découvrez FormaKect.").slice(0,250),image=item[imageField];
   const destination="/?"+destinationKey+"="+encodeURIComponent(slug),canonical="https://formakect.vercel.app/"+destinationKey+"/"+encodeURIComponent(slug);
-  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' | FormaKect</title><meta name="description" content="'+description+'"><link rel="canonical" href="'+canonical+'"><meta property="og:type" content="profile"><meta property="og:site_name" content="FormaKect"><meta property="og:title" content="'+title+'"><meta property="og:description" content="'+description+'"><meta property="og:url" content="'+canonical+'">'+(image?'<meta property="og:image" content="'+image+'">':'')+'<meta name="twitter:card" content="summary_large_image"><meta http-equiv="refresh" content="0;url='+destination+'"></head><body><h1>'+title+'</h1><p>'+description+'</p><p><a href="'+destination+'">Ouvrir sur FormaKect</a></p><script>location.replace('+JSON.stringify(destination)+')</script></body></html>';
-  res.setHeader("Cache-Control","public, s-maxage=60, stale-while-revalidate=300");
+  // Les navigateurs doivent rejoindre directement l'application.
+  // Seuls les robots d'aperçu social reçoivent le HTML contenant les métadonnées OG.
+  const userAgent=String(req.headers["user-agent"]||"");
+  const isPreviewBot=/facebookexternalhit|facebot|whatsapp|twitterbot|linkedinbot|slackbot|telegrambot|discordbot|pinterest|googlebot|bingbot|embedly|quora link preview/i.test(userAgent);
+  res.setHeader("Vary","User-Agent");
+  if(!isPreviewBot){
+    res.setHeader("Cache-Control","no-store");
+    return res.redirect(302,destination);
+  }
+  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' | FormaKect</title><meta name="description" content="'+description+'"><link rel="canonical" href="'+canonical+'"><meta property="og:type" content="profile"><meta property="og:site_name" content="FormaKect"><meta property="og:title" content="'+title+'"><meta property="og:description" content="'+description+'"><meta property="og:url" content="'+canonical+'">'+(image?'<meta property="og:image" content="'+image+'">':'')+'<meta name="twitter:card" content="summary_large_image"></head><body></body></html>';
+  res.setHeader("Cache-Control","public, s-maxage=300, stale-while-revalidate=600");
   return res.status(200).setHeader("Content-Type","text/html; charset=utf-8").send(html);
 }
