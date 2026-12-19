@@ -117,11 +117,12 @@ else bindAuthNavigation();
 async function renderMarket(){
  const el=document.getElementById('publicMarket');if(!el)return;
  el.innerHTML='<div class="marketLoading">Ouverture de la boutique…</div>';
- let data;
- try{data=await sb.from('offerings').select('id,title,kind,description,price,old_price,slug,image_url,image_urls,stock,teacher_id').eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}).limit(60);}
+ let result;
+ try{result=await sb.from('offerings').select('id,title,kind,description,price,old_price,slug,image_url,image_urls,stock,teacher_id').eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}).limit(60);}
  catch(error){el.innerHTML='<div class="marketLoading">Impossible de charger la boutique. '+esc(error.message)+'</div>';return;}
- window.marketCatalog=data;
- el.innerHTML='<div class="shopifyStorefront"><header class="storefrontHeader"><a class="storefrontLogo" href="#" onclick="event.preventDefault();showPage(\'home\')">FormaKect<span>MARKET</span></a><div class="storefrontSearch"><span>⌕</span><input id="marketSearch" type="search" placeholder="Rechercher un produit…" oninput="filterMarketCatalog()"></div><div class="storefrontHeaderActions"><span class="storefrontSecure">Boutiques indépendantes · Commande directe</span><button class="storefrontAccount" onclick="showPage(\'dashboard\')">Mon espace</button></div></header><nav class="storefrontCategories"><button class="active" data-market-filter="all" onclick="setMarketFilter(\'all\')">Tout découvrir</button><button data-market-filter="Article" onclick="setMarketFilter(\'Article\')">Produits</button></nav><section class="storefrontHero"><div class="storefrontHeroCopy"><span>LA SÉLECTION FORMAKECT</span><h1>De belles découvertes.<br><em>Des vendeurs passionnés.</em></h1><p>Découvrez des produits proposés par des professionnels et commandez directement auprès de leurs boutiques.</p><a href="#marketCollections" class="storefrontHeroButton">Explorer la boutique <b>→</b></a></div><div class="storefrontHeroArt"><div class="storefrontHeroDisc">F</div><div class="storefrontHeroTag">LOCAL · CRÉATIF · AUTHENTIQUE</div></div></section><section class="storefrontBenefits"><div><b>✦</b><span><strong>Des offres sélectionnées</strong><small>Produits de vendeurs</small></span></div><div><b>◇</b><span><strong>Commande directe</strong><small>Sur la fiche de chaque article</small></span></div><div><b>↗</b><span><strong>Des boutiques à découvrir</strong><small>Des professionnels indépendants</small></span></div></section><section class="storefrontCollection" id="marketCollections"><div class="storefrontSectionHeading"><div><span>À DÉCOUVRIR</span><h2>Les produits du moment</h2><p>Une sélection des dernières publications.</p></div><small id="marketProductCount"></small></div><div id="marketProductGrid" class="storefrontGrid"></div></section><footer class="storefrontFooter"><b>FormaKect Market</b><span>Découvrez les boutiques. Contactez les vendeurs. Commandez en toute simplicité.</span></footer></div>';
+ if(result.error){el.innerHTML='<div class="marketLoading">Impossible de charger la boutique. '+esc(result.error.message)+'</div>';return;}
+ window.marketCatalog=Array.isArray(result.data)?result.data:[];
+ el.innerHTML='<div class="shopifyStorefront"><header class="storefrontHeader"><div class="storefrontSearch"><span>⌕</span><input id="marketSearch" type="search" placeholder="Rechercher un produit…" oninput="filterMarketCatalog()"></div><div class="storefrontHeaderActions"><span class="storefrontSecure">Boutiques indépendantes · Commande directe</span><button class="storefrontAccount" onclick="showPage(\'dashboard\')">Mon espace</button></div></header><nav class="storefrontCategories"><button class="active" data-market-filter="all" onclick="setMarketFilter(\'all\')">Tout découvrir</button><button data-market-filter="Article" onclick="setMarketFilter(\'Article\')">Produits</button></nav><section class="storefrontHero"><div class="storefrontHeroCopy"><span>LA SÉLECTION FORMAKECT</span><h1>De belles découvertes.<br><em>Des vendeurs passionnés.</em></h1><p>Découvrez des produits proposés par des professionnels et commandez directement auprès de leurs boutiques.</p><a href="#marketCollections" class="storefrontHeroButton">Explorer la boutique <b>→</b></a></div><div class="storefrontHeroArt"><div class="storefrontHeroDisc">F</div><div class="storefrontHeroTag">LOCAL · CRÉATIF · AUTHENTIQUE</div></div></section><section class="storefrontBenefits"><div><b>✦</b><span><strong>Des offres sélectionnées</strong><small>Produits de vendeurs</small></span></div><div><b>◇</b><span><strong>Commande directe</strong><small>Sur la fiche de chaque article</small></span></div><div><b>↗</b><span><strong>Des boutiques à découvrir</strong><small>Des professionnels indépendants</small></span></div></section><section class="storefrontCollection" id="marketCollections"><div class="storefrontSectionHeading"><div><span>À DÉCOUVRIR</span><h2>Les produits du moment</h2><p>Une sélection des dernières publications.</p></div><small id="marketProductCount"></small></div><div id="marketProductGrid" class="storefrontGrid"></div></section><footer class="storefrontFooter"><b>FormaKect Market</b><span>Découvrez les boutiques. Contactez les vendeurs. Commandez en toute simplicité.</span></footer></div>';
  filterMarketCatalog();
 }
 function setMarketFilter(kind){
@@ -278,11 +279,16 @@ async function renderDashboard(){
 }
 async function renderTeacher(root){
  let courses=[],offers=[];
- try{[courses,offers]=await Promise.all([
-  sb.from('courses').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100),
-  sb.from('offerings').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100)
- ]);}
- catch(error){root.innerHTML='<div class="notice dangerNote">Impossible de charger votre espace. '+esc(error.message)+'</div>';return;}
+ try{
+  const [courseResult,offerResult]=await Promise.all([
+   sb.from('courses').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100),
+   sb.from('offerings').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100)
+  ]);
+  if(courseResult.error)throw courseResult.error;
+  if(offerResult.error)throw offerResult.error;
+  courses=Array.isArray(courseResult.data)?courseResult.data:[];
+  offers=Array.isArray(offerResult.data)?offerResult.data:[];
+ }catch(error){root.innerHTML='<div class="notice dangerNote">Impossible de charger votre espace. '+esc(error.message)+'</div>';return;}
  const ids=courses.map(c=>c.id);let enrs=[];
  if(ids.length){const r=await sb.from('enrollments').select('*,profiles(full_name,phone)').in('course_id',ids).order('created_at',{ascending:false}).limit(200);if(r.error){root.innerHTML='<div class="notice dangerNote">Erreur de chargement des inscriptions.</div>';return;}enrs=r.data||[];}
  const offerIds=offers.map(o=>o.id);let orders=[];
