@@ -390,6 +390,59 @@ h1,h2,h3,h4,.brand,.courseTitle,.personalHubHero h2{font-family:'Manrope','Inter
 .coursePriceMain,.courseFeeMain{display:flex;flex-direction:column;gap:5px}.coursePriceMain small,.courseFeeMain small{font-size:12px;font-weight:700;color:#68766d}.coursePriceMain .coursePrice{font-size:clamp(22px,4vw,30px);line-height:1.2}.courseFeeMain .courseFee{font-size:clamp(19px,3.5vw,25px);font-weight:800;color:#a77720}.courseBalance{grid-column:1/-1;margin:2px 0 0;padding-top:11px;border-top:1px solid #dfe9e1;color:#617168;font-size:13px}.courseBalance b{color:#145c43}.courseEnrollTop{margin-top:22px}
 .courseListingPrice{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:12px 0 8px;padding:10px 12px;border-radius:11px;background:#f1f6f2}.courseListingPrice strong{font-family:'Manrope',sans-serif;font-size:21px;color:#145c43}.courseListingPrice span,.courseListingPrice small{font-size:12px;color:#68766d}.courseListingPrice small{margin-left:auto}
 @media(max-width:520px){.coursePriceRowTop{gap:10px;padding:13px}.coursePriceMain .coursePrice{font-size:23px}.courseFeeMain .courseFee{font-size:20px}.courseDescription{font-size:15px;line-height:1.8}.courseListingPrice small{margin-left:0;width:100%}}
+
+/* Fiche formation — identité premium assortie aux fiches produits */
+body:has(.fkCoursePage){background:#0d1511;color:#edf4ef}
+body:has(.fkCoursePage)>.header{background:#102b1e}
+body:has(.fkCoursePage) .footer{background:#101a14;border-top:1px solid #293a30;color:#edf4ef}
+.fkCoursePage{max-width:1240px;padding-top:18px;padding-bottom:52px}
+.fkCoursePage .coursePublic{max-width:1040px}
+.fkCoursePage .courseBack{color:#c2dfca;font-size:13px;font-weight:700;margin:2px 0 18px}
+.fkCoursePage .courseHero{overflow:hidden;background:#17231c;border:1px solid #2a3b30;border-radius:24px;box-shadow:0 18px 48px rgba(0,0,0,.22)}
+.fkCoursePage .coursePoster{max-height:480px;background:#17241c}
+.fkCoursePage .coursePosterFallback{min-height:260px;background:radial-gradient(circle at 78% 18%,rgba(217,173,91,.2),transparent 28%),linear-gradient(125deg,#183c2c,#10251b 62%,#0d1711);color:#f3f7f3}
+.fkCoursePage .courseHeroBody{padding:clamp(22px,4.5vw,48px)}
+.fkCoursePage .coursePill{background:#26392d;border:1px solid #42634d;color:#cfe0d3;letter-spacing:.04em}
+.fkCoursePage .courseTitle{font-family:'Manrope','Inter',system-ui,sans-serif;font-size:clamp(30px,4.6vw,48px);line-height:1.12;letter-spacing:-.045em;color:#f1f6f2;margin:15px 0 20px}
+.fkCourseFees{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 22px}
+.fkCourseFeeCard{display:flex;flex-direction:column;gap:8px;min-width:0;padding:17px 19px;background:#101a14;border:1px solid #34483a;border-radius:15px}
+.fkCourseFeeCard span{font-size:10px;line-height:1.4;font-weight:800;letter-spacing:.13em;color:#aebdb3}
+.fkCourseFeeCard strong{font-family:'Manrope','Inter',system-ui,sans-serif;font-size:clamp(22px,3.2vw,30px);line-height:1.2;letter-spacing:-.035em;color:#b9dfc4;overflow-wrap:anywhere}
+.fkCourseFeeCardAccent{background:linear-gradient(145deg,#1c2b20,#17231c);border-color:#66502d}
+.fkCourseFeeCardAccent strong{color:#d9b66f}
+.fkCourseEnroll{margin:0;padding:clamp(19px,3.4vw,30px);background:#111c16;border:1px solid #2a3b30;border-radius:18px;box-shadow:0 14px 36px rgba(0,0,0,.16)}
+.fkCourseEnroll h2{font-family:'Manrope','Inter',system-ui,sans-serif;color:#f0f5f1;font-size:clamp(21px,3vw,26px);letter-spacing:-.035em}
+.fkCourseEnroll>p{color:#aebdb3}
+.fkCourseEnroll .field label{color:#d7e3da}
+.fkCourseEnroll .field input,.fkCourseEnroll .field textarea{background:#0f1913;border:1px solid #3a5041;color:#f0f5f1;border-radius:11px;min-height:47px}
+.fkCourseEnroll .field input::placeholder,.fkCourseEnroll .field textarea::placeholder{color:#8fa296}
+.fkCourseEnroll .field input:focus,.fkCourseEnroll .field textarea:focus{outline:2px solid #6d9b7b;outline-offset:1px;border-color:#8ab89a}
+.fkCourseEnroll form{gap:14px}
+.fkCourseEnroll form button{min-height:50px;background:#d9ad5b;color:#17261d;border:0;border-radius:11px;font-weight:800}
+.fkCourseDetails{margin-top:0;padding:25px 2px 2px;border-top:1px solid #2a3b30}
+.fkCourseDescription{max-width:78ch;color:#bdcbbf;font-family:'Inter',system-ui,sans-serif;font-size:16px;line-height:1.9;letter-spacing:.005em}
+.fkCourseDetails .courseMeta{gap:12px;margin-top:22px}
+.fkCourseDetails .courseMetaItem{background:#17231c;border:1px solid #2a3b30;border-radius:14px;padding:16px}
+.fkCourseDetails .courseMetaItem small{color:#9eafa3}
+.fkCourseDetails .courseMetaItem strong{color:#edf4ef;font-family:'Inter',system-ui,sans-serif;font-size:14px}
+.fkCoursePage .courseFoot{color:#91a398;padding:16px 10px 0}
+@media(max-width:640px){
+ .fkCoursePage{padding:8px 14px 38px}
+ .fkCoursePage .courseHero{border-radius:18px}
+ .fkCoursePage .coursePoster{aspect-ratio:4/3;max-height:310px}
+ .fkCoursePage .courseHeroBody{padding:20px 16px}
+ .fkCoursePage .courseTitle{font-size:clamp(27px,8vw,34px);margin:13px 0 17px}
+ .fkCourseFees{gap:8px;margin-bottom:17px}
+ .fkCourseFeeCard{padding:13px 11px;border-radius:12px}
+ .fkCourseFeeCard span{font-size:9px;letter-spacing:.08em}
+ .fkCourseFeeCard strong{font-size:clamp(18px,5.5vw,23px)}
+ .fkCourseEnroll{padding:18px 14px}
+ .fkCourseEnroll form{grid-template-columns:minmax(0,1fr)}
+ .fkCourseEnroll .field.full,.fkCourseEnroll form button{grid-column:auto}
+ .fkCourseDescription{font-size:15px;line-height:1.8}
+ .fkCourseDetails .courseMeta{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
