@@ -467,6 +467,19 @@ body:has(.fkCoursePage) .footer{background:#101a14;border-top:1px solid #293a30;
  .fkCoursePage .fkCourseEnroll .field input,.fkCoursePage .fkCourseEnroll .field textarea{font-size:14px;min-height:42px}
 }
 
+
+
+/* Finition premium de la fiche formation et de son formulaire */
+.fkCoursePage .fkCourseFees{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 22px}
+.fkCoursePage .fkCourseFeeCard{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:7px!important;padding:16px 18px!important;border-radius:14px!important}
+.fkCoursePage .fkCourseFeeCard span{display:block!important;font-size:10px!important;line-height:1.4!important;letter-spacing:.12em!important}
+.fkCoursePage .fkCourseFeeCard strong{display:block!important;font-size:clamp(21px,3vw,28px)!important;line-height:1.2!important}
+.fkCoursePage .fkCourseEnroll h2{font-family:'Manrope',sans-serif!important;font-size:clamp(17px,2.2vw,21px)!important;font-weight:800!important;letter-spacing:.075em!important;line-height:1.45!important;text-transform:uppercase!important;color:#174b37!important;margin:0 0 9px!important}
+.fkCoursePage .fkCourseEnroll>p{font-size:13px!important;line-height:1.55!important;color:#66776c!important}
+.fkCoursePage .fkCourseEnroll .field label{font-size:13px!important;font-weight:700!important;line-height:1.5!important;color:#203b2d!important}
+.fkCoursePage .fkCourseEnroll .field{gap:6px!important}
+.fkCoursePage .fkCourseEnroll .field input,.fkCoursePage .fkCourseEnroll .field textarea{font-size:14px!important;line-height:1.5!important}
+@media(max-width:640px){.fkCoursePage .fkCourseFees{grid-template-columns:1fr!important;gap:9px!important}.fkCoursePage .fkCourseFeeCard{padding:13px 15px!important}.fkCoursePage .fkCourseEnroll h2{font-size:17px!important;letter-spacing:.065em!important}}
 </style>
 </head>
 <body>
