@@ -757,9 +757,16 @@ sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!curr
  let confirmationHandled=false;
  try{confirmationHandled=await handleEmailConfirmation();}
  catch(error){console.error('FormaKect: échec du lien de confirmation',error);syncNav();showPageError(document.getElementById('homePage'),'Le lien de confirmation est invalide ou expiré. Vous pouvez vous connecter si votre compte est déjà activé.');confirmationHandled=true;}
+ let profileLoadFailed=false;
  try{await loadProfile();}
- catch(error){console.error('FormaKect: erreur de chargement du profil',error);syncNav();document.getElementById('homePage')?.classList.remove('hidden');showPageError(document.getElementById('homePage'),'Connexion au service temporairement indisponible. '+(error?.message||'Réessayez dans un instant.'));return;}
+ catch(error){
+  // Une panne de lecture du profil ne doit pas bloquer l'accueil ni les fiches publiques.
+  // Les espaces privés restent protégés : on revient à la présentation publique.
+  profileLoadFailed=true;
+  console.error('FormaKect: profil indisponible, affichage public maintenu',error);
+  syncNav();
+ }
  if(confirmationHandled){syncNav();await showPage('login');return;}
- try{if(await renderPublicDetail())return;if(current)await showPage('dashboard');else await showPage('home');}
+ try{if(await renderPublicDetail())return;if(current&&!profileLoadFailed)await showPage('dashboard');else await showPage('home');}
  catch(error){console.error('FormaKect: erreur pendant le chargement de la page',error);const home=document.getElementById('homePage');home?.classList.remove('hidden');showPageError(home,'Le chargement a rencontré une erreur temporaire. '+(error?.message||'Vérifiez votre connexion puis réessayez.'));}
 })();
