@@ -525,6 +525,37 @@ p{color:var(--muted)}
 .courseDescription,.fkCourseDescription{font-family:'Inter',sans-serif;color:#53635a}
 .courseEnroll h2,.fkCourseEnroll h2{font-family:'Manrope',sans-serif;font-weight:800;letter-spacing:.035em}
 .footer{background:#102f24}
+
+
+/* Identité visuelle commune — toutes les pages, sans changer leur structure ni leur ordre */
+:root{
+ --fk-page-bg:#f4f7f4;--fk-surface:#ffffff;--fk-ink:#172a21;--fk-muted:#65746b;
+ --fk-line:#e3eae4;--fk-green:#145c43;--fk-gold:#d9ad5b;
+}
+body{font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,h4,.brand,.fkWordmark,.fkSpaceCard strong,.proWelcome h1,.proSectionHead h2,.fkSpaceIntro h1{font-family:'Manrope','Inter',system-ui,sans-serif;letter-spacing:-.035em}
+h1{line-height:1.14}h2{line-height:1.22}h3,h4{line-height:1.3}
+/* Cartes et panneaux des espaces publics, formulaires et tableaux de bord */
+#publicFormationSpace .card,#publicMarket .card,#dashboardContent .panel,#dashboardContent .stat,#marketAdminContent .panel,#authPage>.panel{
+ border:1px solid var(--fk-line);border-radius:18px;box-shadow:0 9px 28px rgba(23,54,36,.055)
+}
+#publicFormationSpace .card h3,#publicMarket .card h3,#dashboardContent h3,#marketAdminContent h3{font-family:'Manrope',sans-serif;font-weight:750;letter-spacing:-.025em}
+#publicFormationSpace .card p,#publicMarket .card p,#dashboardContent .muted,#marketAdminContent .muted,.teacherPreviewBio{
+ font-family:'Inter',system-ui,sans-serif;font-size:14.5px;line-height:1.75;color:#596b60
+}
+/* Contrôles cohérents sur les formulaires publics et professionnels */
+.field label{font-family:'Inter',system-ui,sans-serif;font-size:13px;font-weight:700;line-height:1.45;color:#263d31}
+.field input,.field select,.field textarea{font-family:'Inter',system-ui,sans-serif;border:1px solid #d9e3db;border-radius:10px;color:#20372b;background:#fff}
+.field input:focus,.field select:focus,.field textarea:focus{outline:0;border-color:#438365;box-shadow:0 0 0 3px rgba(20,92,67,.10)}
+.btn{font-family:'Inter',system-ui,sans-serif;font-weight:700;letter-spacing:-.01em;border-radius:11px}
+.tag,.pill{font-family:'Inter',system-ui,sans-serif;font-weight:700}
+/* Conserver les identités propres aux fiches produit et formation */
+.fkProductPage,.fkCoursePage{font-family:'Inter',system-ui,sans-serif}
+.fkProductPage h1,.fkProductPage h2,.fkCoursePage h1,.fkCoursePage h2{font-family:'Manrope',sans-serif}
+@media(max-width:640px){
+ #publicFormationSpace .card,#publicMarket .card,#dashboardContent .panel,#marketAdminContent .panel{border-radius:15px}
+ #publicFormationSpace .card p,#publicMarket .card p,#dashboardContent .muted,#marketAdminContent .muted{font-size:14px;line-height:1.7}
+}
 </style>
 </head>
 <body>
