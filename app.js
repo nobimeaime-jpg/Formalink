@@ -1,3 +1,15 @@
+const APP_SITE = location.hostname.toLowerCase().includes('benishop') ? 'market' : 'formation';
+const IS_MARKET_SITE = APP_SITE === 'market';
+const SITE_BRAND = IS_MARKET_SITE ? 'BeniShop' : 'FormaKect';
+const BENISHOP_URL = 'https://benishop-nobimeaime-5086.vercel.app';
+const FORMAKECT_URL = 'https://formakect.vercel.app';
+document.documentElement.dataset.site = APP_SITE;
+document.title = IS_MARKET_SITE ? 'BeniShop — Boutiques et produits' : 'FormaKect — Formations en présentiel';
+if(IS_MARKET_SITE){
+ document.querySelector('meta[property="og:site_name"]')?.setAttribute('content','BeniShop');
+ document.querySelector('meta[property="og:title"]')?.setAttribute('content','BeniShop — Boutiques et produits');
+ document.querySelector('meta[name="description"]')?.setAttribute('content','Découvrez les produits des boutiques indépendantes et commandez directement auprès des vendeurs.');
+}
 const sb = window.supabase.createClient("https://gdhhjphajerrqpscuitl.supabase.co", "sb_publishable_ok37McAieop-ePCNGlkIeA_5QFl8lab");
 let current = null;
 let profile = null;
@@ -15,6 +27,13 @@ async function fetchAllRows(query,pageSize=500){
  }
  return rows;
 }
+function applySiteBranding(){
+ document.querySelectorAll('.brand,.fkWordmark').forEach(el=>{el.textContent=SITE_BRAND;});
+ document.querySelectorAll('.footer p').forEach(el=>{el.textContent=IS_MARKET_SITE?'Découvrez les boutiques et commandez auprès des vendeurs.':'Apprendre, transmettre, évoluer.';});
+ if(!IS_MARKET_SITE)document.querySelector('.fkMarketCard')?.remove();
+ if(IS_MARKET_SITE)document.querySelector('.header')?.remove();
+}
+applySiteBranding();
 function syncNav(){
  const login=document.getElementById('loginNav'),register=document.getElementById('registerNav'),account=document.getElementById('logoutNav');
  if(login)login.classList.toggle('hidden',!!current);
@@ -55,7 +74,7 @@ async function loadProfile(){
   if(error)throw error;
   if(!data){const repaired=await sb.rpc('repair_my_profile');if(repaired.error)throw new Error('Votre compte existe mais son profil est incomplet : '+repaired.error.message);if(!repaired.data)throw new Error('Profil introuvable. Réessayez la création du compte.');profile=Array.isArray(repaired.data)?repaired.data[0]:repaired.data;}
   else profile=data;
-  if(profile.role==='Apprenant'){
+  if(profile.role==='Apprenant'&&!IS_MARKET_SITE){
    const claim=await sb.from('enrollments').update({learner_id:current.id}).is('learner_id',null).ilike('guest_email',current.email);
    if(claim.error)console.warn('Rattachement des inscriptions :',claim.error.message);
   }
@@ -64,25 +83,30 @@ async function loadProfile(){
 }
 async function showPage(page,role){
  const transition=++pageTransitionId;
+ if(IS_MARKET_SITE && page==='home') page='market';
+ if(!IS_MARKET_SITE && (page==='market'||page==='marketAdmin')){location.href=BENISHOP_URL+(page==='marketAdmin'?'/?account=1':'');return;}
+ if(IS_MARKET_SITE && page==='marketAdmin') page='dashboard';
  ['homePage','appPage','authPage','marketPage','marketAdminPage'].forEach(x=>document.getElementById(x)?.classList.add('hidden'));
  window.activeSpace=page;
  if(page==='home'){document.getElementById('homePage').classList.remove('hidden');showPublicHome();return;}
  if(page==='login'||page==='register'||page==='recover'){document.getElementById('authPage').classList.remove('hidden');renderAuth(page,role);window.scrollTo({top:0,behavior:'instant'});return;}
  if(page==='market'){document.getElementById('marketPage').classList.remove('hidden');await renderMarket();return;}
  if(page==='marketAdmin'){
-  if(!current||profile?.role!=='Formateur'){await showPage('login');return;}
+  if(!current||!['Formateur','Vendeur'].includes(profile?.role)){await showPage('login');return;}
   document.getElementById('marketAdminPage').classList.remove('hidden');
   const root=document.getElementById('marketAdminContent');
-  if(root)root.innerHTML=pageLoading('Ouverture de votre espace Market…');
+  if(root)root.innerHTML=pageLoading('Ouverture de votre espace BeniShop…');
   try{await renderMarketAdmin();}catch(error){if(transition===pageTransitionId)showPageError(root,error.message);}
   return;
  }
  if(page==='dashboard'){
   if(!current){await showPage('login');return;}
+  if(IS_MARKET_SITE && profile?.role==='Apprenant'){document.getElementById('authPage').classList.remove('hidden');document.getElementById('authContent').innerHTML='<h2>Compte non disponible sur BeniShop</h2><p>Votre compte apprenant reste accessible depuis FormaKect.</p><a class="btn green" href="'+FORMAKECT_URL+'">Ouvrir FormaKect</a>';return;}
+  if(!IS_MARKET_SITE && profile?.role==='Vendeur'){location.href=BENISHOP_URL+'/?account=1';return;}
   document.getElementById('appPage').classList.remove('hidden');
   const root=document.getElementById('dashboardContent');
   if(root)root.innerHTML=pageLoading(profile?.role==='Apprenant'?'Ouverture de votre espace apprenant…':'Chargement de votre espace professionnel…');
-  try{await renderDashboard();}catch(error){console.error('FormaKect: chargement du tableau de bord',error);if(transition===pageTransitionId)showPageError(root,error.message);}
+  try{await renderDashboard();}catch(error){console.error(SITE_BRAND+': chargement du tableau de bord',error);if(transition===pageTransitionId)showPageError(root,error.message);}
   return;
  }
 }
@@ -122,7 +146,7 @@ async function renderMarket(){
  catch(error){el.innerHTML='<div class="marketLoading">Impossible de charger la boutique. '+esc(error.message)+'</div>';return;}
  if(result.error){el.innerHTML='<div class="marketLoading">Impossible de charger la boutique. '+esc(result.error.message)+'</div>';return;}
  window.marketCatalog=Array.isArray(result.data)?result.data:[];
- el.innerHTML='<div class="shopifyStorefront"><header class="storefrontHeader"><div class="storefrontSearch"><span>⌕</span><input id="marketSearch" type="search" placeholder="Rechercher un produit…" oninput="filterMarketCatalog()"></div><div class="storefrontHeaderActions"><span class="storefrontSecure">Boutiques indépendantes · Commande directe</span><button class="storefrontAccount" onclick="showPage(\'dashboard\')">Mon espace</button></div></header><nav class="storefrontCategories"><button class="active" data-market-filter="all" onclick="setMarketFilter(\'all\')">Tout découvrir</button><button data-market-filter="Article" onclick="setMarketFilter(\'Article\')">Produits</button></nav><section class="storefrontHero"><div class="storefrontHeroCopy"><span>LA SÉLECTION FORMAKECT</span><h1>De belles découvertes.<br><em>Des vendeurs passionnés.</em></h1><p>Découvrez des produits proposés par des professionnels et commandez directement auprès de leurs boutiques.</p><a href="#marketCollections" class="storefrontHeroButton">Explorer la boutique <b>→</b></a></div><div class="storefrontHeroArt"><div class="storefrontHeroDisc">F</div><div class="storefrontHeroTag">LOCAL · CRÉATIF · AUTHENTIQUE</div></div></section><section class="storefrontBenefits"><div><b>✦</b><span><strong>Des offres sélectionnées</strong><small>Produits de vendeurs</small></span></div><div><b>◇</b><span><strong>Commande directe</strong><small>Sur la fiche de chaque article</small></span></div><div><b>↗</b><span><strong>Des boutiques à découvrir</strong><small>Des professionnels indépendants</small></span></div></section><section class="storefrontCollection" id="marketCollections"><div class="storefrontSectionHeading"><div><span>À DÉCOUVRIR</span><h2>Les produits du moment</h2><p>Une sélection des dernières publications.</p></div><small id="marketProductCount"></small></div><div id="marketProductGrid" class="storefrontGrid"></div></section><footer class="storefrontFooter"><b>FormaKect Market</b><span>Découvrez les boutiques. Contactez les vendeurs. Commandez en toute simplicité.</span></footer></div>';
+ el.innerHTML='<div class="shopifyStorefront"><header class="storefrontHeader"><div class="storefrontSearch"><span>⌕</span><input id="marketSearch" type="search" placeholder="Rechercher un produit…" oninput="filterMarketCatalog()"></div><div class="storefrontHeaderActions"><span class="storefrontSecure">Boutiques indépendantes · Commande directe</span><button class="storefrontAccount" onclick="showPage(\'login\')">Connexion</button><button class="storefrontAccount" onclick="showPage(\'register\')">Créer un compte</button><button class="storefrontAccount" onclick="showPage(\'dashboard\')">Mon espace</button></div></header><nav class="storefrontCategories"><button class="active" data-market-filter="all" onclick="setMarketFilter(\'all\')">Tout découvrir</button><button data-market-filter="Article" onclick="setMarketFilter(\'Article\')">Produits</button></nav><section class="storefrontHero"><div class="storefrontHeroCopy"><span>LA SÉLECTION '+(IS_MARKET_SITE?'BENISHOP':'FORMAKECT')+'</span><h1>De belles découvertes.<br><em>Des vendeurs passionnés.</em></h1><p>Découvrez des produits proposés par des professionnels et commandez directement auprès de leurs boutiques.</p><a href="#marketCollections" class="storefrontHeroButton">Explorer la boutique <b>→</b></a></div><div class="storefrontHeroArt"><div class="storefrontHeroDisc">'+(IS_MARKET_SITE?'B':'F')+'</div><div class="storefrontHeroTag">LOCAL · CRÉATIF · AUTHENTIQUE</div></div></section><section class="storefrontBenefits"><div><b>✦</b><span><strong>Des offres sélectionnées</strong><small>Produits de vendeurs</small></span></div><div><b>◇</b><span><strong>Commande directe</strong><small>Sur la fiche de chaque article</small></span></div><div><b>↗</b><span><strong>Des boutiques à découvrir</strong><small>Des professionnels indépendants</small></span></div></section><section class="storefrontCollection" id="marketCollections"><div class="storefrontSectionHeading"><div><span>À DÉCOUVRIR</span><h2>Les produits du moment</h2><p>Une sélection des dernières publications.</p></div><small id="marketProductCount"></small></div><div id="marketProductGrid" class="storefrontGrid"></div></section><footer class="storefrontFooter"><b>'+SITE_BRAND+'</b><span>Découvrez les boutiques. Contactez les vendeurs. Commandez en toute simplicité.</span></footer></div>';
  filterMarketCatalog();
 }
 function setMarketFilter(kind){
@@ -139,21 +163,24 @@ function filterMarketCatalog(){
  const card=x=>{
   const images=Array.isArray(x.image_urls)&&x.image_urls.length?x.image_urls:(x.image_url?[x.image_url]:[]);
   const img=images[0]||'';
-  return '<article class="storefrontProduct"><a class="storefrontProductImage" href="/produit/'+encodeURIComponent(x.slug)+'" onclick="return openPublicDetail(\'produit\',\''+encodeURIComponent(x.slug)+'\')">'+(img?'<img loading="lazy" src="'+esc(img)+'" alt="'+esc(x.title)+'">':'<span>FORMAKECT</span>')+(images.length>1?'<i>+'+(images.length-1)+'</i>':'')+'</a><div class="storefrontProductBody"><span class="storefrontType">PRODUIT</span><a class="storefrontProductTitle" href="/produit/'+encodeURIComponent(x.slug)+'" onclick="return openPublicDetail(\'produit\',\''+encodeURIComponent(x.slug)+'\')">'+esc(x.title)+'</a><p>'+esc((x.description||'').slice(0,90))+'</p><div class="storefrontPrice"><strong>'+money(x.price)+'</strong>'+(x.old_price?'<del>'+money(x.old_price)+'</del>':'')+'</div><a class="storefrontProductCta" href="/produit/'+encodeURIComponent(x.slug)+'" onclick="return openPublicDetail(\'produit\',\''+encodeURIComponent(x.slug)+'\')">Découvrir <span>→</span></a></div></article>';
+  return '<article class="storefrontProduct"><a class="storefrontProductImage" href="/produit/'+encodeURIComponent(x.slug)+'" onclick="return openPublicDetail(\'produit\',\''+encodeURIComponent(x.slug)+'\')">'+(img?'<img loading="lazy" src="'+esc(img)+'" alt="'+esc(x.title)+'">':'<span>'+SITE_BRAND.toUpperCase()+'</span>')+(images.length>1?'<i>+'+(images.length-1)+'</i>':'')+'</a><div class="storefrontProductBody"><span class="storefrontType">PRODUIT</span><a class="storefrontProductTitle" href="/produit/'+encodeURIComponent(x.slug)+'" onclick="return openPublicDetail(\'produit\',\''+encodeURIComponent(x.slug)+'\')">'+esc(x.title)+'</a><p>'+esc((x.description||'').slice(0,90))+'</p><div class="storefrontPrice"><strong>'+money(x.price)+'</strong>'+(x.old_price?'<del>'+money(x.old_price)+'</del>':'')+'</div><a class="storefrontProductCta" href="/produit/'+encodeURIComponent(x.slug)+'" onclick="return openPublicDetail(\'produit\',\''+encodeURIComponent(x.slug)+'\')">Découvrir <span>→</span></a></div></article>';
  };
  root.innerHTML=products.length?products.map(card).join(''):'<div class="storefrontEmpty">Aucun produit ne correspond à votre recherche pour le moment.</div>';
 
  const count=document.getElementById('marketProductCount');if(count)count.textContent=products.length+' produit(s)';
 }
 function showPublicHome(){
+ if(IS_MARKET_SITE){showPage('market');return;}
  const chooser=document.getElementById('publicChooser'),formation=document.getElementById('publicFormationSpace');
- chooser?.classList.remove('hidden');formation?.classList.add('hidden');
+ chooser?.classList.add('hidden');formation?.classList.remove('hidden');
  document.getElementById('publicDetailRoot')?.classList.add('hidden');
  document.getElementById('enrollmentSuccess')?.classList.add('hidden');
+ renderCourses();
  window.scrollTo({top:0,behavior:'smooth'});
 }
 function switchPublicSpace(space){
- if(space==='market'){showPage('market');return;}
+ if(space==='market'){location.href=BENISHOP_URL;return;}
+ if(IS_MARKET_SITE){location.href=FORMAKECT_URL;return;}
  const chooser=document.getElementById('publicChooser'),formation=document.getElementById('publicFormationSpace');
  if(!chooser||!formation)return;
  chooser.classList.add('hidden');formation.classList.remove('hidden');renderCourses();
@@ -171,21 +198,24 @@ async function renderCourses(){
 }
 function renderAuth(mode,role){
  const root=document.getElementById('authContent');
+ const accountOptions=IS_MARKET_SITE
+  ? '<option value="Vendeur" '+(role==='Vendeur'?'selected':'')+'>Vendeur</option><option value="Formateur" '+(role==='Formateur'?'selected':'')+'>Formateur-vendeur</option>'
+  : '<option value="Formateur" selected>Formateur-vendeur</option>';
  if(mode==='recover'){
   root.innerHTML='<div class="eyebrow" style="color:var(--g)">Sécurité du compte</div><h2>Créer un nouveau mot de passe</h2><form onsubmit="completePasswordRecovery(event)"><div class="field"><label>Nouveau mot de passe (6 caractères minimum)</label><input id="newPassword" type="password" minlength="6" required autocomplete="new-password"></div><div class="field"><label>Confirmer le mot de passe</label><input id="confirmPassword" type="password" minlength="6" required autocomplete="new-password"></div><p><button class="btn green">Enregistrer le nouveau mot de passe</button></p></form>';
   return;
  }
  if(mode==='login'){
- root.innerHTML='<div class="eyebrow" style="color:var(--g)">Bienvenue</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted"><a href="#" onclick="resetPassword();return false">Mot de passe oublié ?</a></p><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
+ root.innerHTML='<div class="eyebrow" style="color:var(--g)">'+SITE_BRAND+'</div><h2>Connexion</h2><form onsubmit="login(event)"><div class="formGrid"><div class="field full"><label>Adresse e-mail</label><input type="email" id="loginEmail" required></div><div class="field full"><label>Mot de passe</label><input type="password" id="loginPass" required minlength="6"></div></div><p><button class="btn green">Se connecter</button></p></form><p class="smalltext muted"><a href="#" onclick="resetPassword();return false">Mot de passe oublié ?</a></p><p class="smalltext muted">Pas encore de compte ? <a href="#" onclick="showPage(\'register\');return false">Créer un compte</a></p>';
  return;
  }
- root.innerHTML='<div class="eyebrow" style="color:var(--g)">Rejoindre FormaKect</div><h2>Créer un espace professionnel</h2><p class="muted">Choisissez votre activité. L’espace apprenant est créé depuis une inscription à une formation.</p><form onsubmit="register(event)"><div class="formGrid"><div class="field"><label>Nom et prénom</label><input id="regName" required maxlength="100" autocomplete="name"></div><div class="field"><label>Type de compte</label><select id="regRole"><option value="Vendeur" '+(role==='Formateur'?'':'selected')+'>Vendeur</option><option value="Formateur" '+(role==='Formateur'?'selected':'')+'>Formateur-vendeur</option></select></div><div class="field"><label>Adresse e-mail</label><input id="regEmail" type="email" required autocomplete="email"></div><div class="field"><label>Téléphone</label><input id="regPhone" type="tel" required autocomplete="tel"></div><div class="field full"><label>Mot de passe (6 caractères minimum)</label><input id="regPass" type="password" minlength="6" required autocomplete="new-password"></div></div><p><button class="btn green" id="registerSubmit">Créer mon espace</button></p></form><p class="smalltext muted">Déjà inscrit ? <a href="#" onclick="showPage(\'login\');return false">Se connecter</a></p>';
+ root.innerHTML='<div class="eyebrow" style="color:var(--g)">Rejoindre '+SITE_BRAND+'</div><h2>Créer un espace professionnel</h2><p class="muted">'+(IS_MARKET_SITE?'Choisissez votre profil professionnel. Les produits et commandes seront gérés dans BeniShop.':'Créez votre espace formateur-vendeur. Les comptes apprenants sont créés depuis une inscription à une formation.')+'</p><form onsubmit="register(event)"><div class="formGrid"><div class="field"><label>Nom et prénom</label><input id="regName" required maxlength="100" autocomplete="name"></div><div class="field"><label>Type de compte</label><select id="regRole">'+accountOptions+'</select></div><div class="field"><label>Adresse e-mail</label><input id="regEmail" type="email" required autocomplete="email"></div><div class="field"><label>Téléphone</label><input id="regPhone" type="tel" required autocomplete="tel"></div><div class="field full"><label>Mot de passe (6 caractères minimum)</label><input id="regPass" type="password" minlength="6" required autocomplete="new-password"></div></div><p><button class="btn green" id="registerSubmit">Créer mon espace</button></p></form><p class="smalltext muted">Déjà inscrit ? <a href="#" onclick="showPage(\'login\');return false">Se connecter</a></p>';
 }
 async function register(e){
  e.preventDefault();const btn=document.getElementById('registerSubmit');if(btn)btn.disabled=true;
  try{const name=document.getElementById('regName').value.trim(),role=document.getElementById('regRole').value,email=document.getElementById('regEmail').value.trim().toLowerCase(),phone=document.getElementById('regPhone').value.trim(),password=document.getElementById('regPass').value;
  if(password.length<6)throw new Error('Le mot de passe doit contenir au moins 6 caractères.');
- const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,role,phone},emailRedirectTo:'https://formakect.vercel.app/?auth_callback=1'}});
+ const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,role,phone},emailRedirectTo:location.origin+'/?auth_callback=1'}});
  if(error)throw error;if(!data.user)throw new Error('Supabase n’a retourné aucun compte utilisateur.');
  let session=data.session;
  if(!session){
@@ -213,7 +243,7 @@ async function login(e){
 async function resendConfirmation(){
  const email=document.getElementById('loginEmail')?.value.trim().toLowerCase();
  if(!email){notice('Saisissez d’abord votre adresse e-mail dans le champ ci-dessus.');return;}
- const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://formakect.vercel.app/?auth_callback=1'}});
+ const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+'/?auth_callback=1'}});
  if(error){notice('Impossible de renvoyer le message : '+error.message);return;}
  notice('Un nouveau lien de confirmation vient d’être envoyé. Ouvrez le message le plus récent dans votre boîte e-mail, puis cliquez sur Confirmer.',true);
 }
@@ -261,7 +291,7 @@ async function handleEmailConfirmation(){
 async function resetPassword(){
  const email=document.getElementById('loginEmail')?.value.trim().toLowerCase()||prompt('Saisissez votre adresse e-mail de compte :');
  if(!email)return;
- const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://formakect.vercel.app/'});
+ const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/'});
  if(error){notice('Envoi impossible : '+error.message);return;}
  notice('Si cette adresse possède un compte, un lien de réinitialisation vient d’être envoyé. Vérifiez aussi les courriers indésirables.',true);
 }
@@ -273,38 +303,41 @@ async function completePasswordRecovery(e){
  notice('Mot de passe modifié. Vous pouvez maintenant vous connecter.',true);await sb.auth.signOut();current=null;profile=null;syncNav();showPage('login');
 }
 async function logout(){toggleAccountMenu(false);await sb.auth.signOut();current=null;profile=null;syncNav();await showPage('home');}
+async function renderMarketDashboard(root){
+ if(!['Formateur','Vendeur'].includes(profile?.role)){root.innerHTML='<div class="notice">Cet espace est réservé aux comptes professionnels BeniShop.</div>';return;}
+ const offerResult=await sb.from('offerings').select('*').eq('teacher_id',current.id).eq('kind','Article').order('created_at',{ascending:false}).limit(200);
+ if(offerResult.error)throw offerResult.error;
+ const offers=offerResult.data||[],ids=offers.map(x=>x.id);
+ let orders=[];
+ if(ids.length){const orderResult=await sb.from('orders').select('*').in('offering_id',ids).order('created_at',{ascending:false}).limit(500);if(orderResult.error)throw orderResult.error;orders=orderResult.data||[];}
+ window.teacherData={courses:[],offers,enrs:[],orders};
+ renderSellerWorkspace(root);
+}
 async function renderDashboard(){
  document.getElementById('welcomeTitle').textContent=profile.role==='Apprenant'?'Mon espace':'Bonjour '+profile.full_name;
  document.getElementById('welcomeSub').textContent=profile.role==='Apprenant'?'':(current.email||'');
  const root=document.getElementById('dashboardContent');
+ if(IS_MARKET_SITE){await renderMarketDashboard(root);return;}
+ if(profile.role==='Vendeur'){root.innerHTML='<div class="notice">Ce compte vendeur utilise BeniShop. <a href="'+BENISHOP_URL+'">Ouvrir BeniShop</a>.</div>';return;}
  if(profile.role!=='Apprenant'){await renderTeacher(root);return;}await renderLearner(root);
 }
 async function renderTeacher(root){
- let courses=[],offers=[];
+ let courses=[],offers=[],enrs=[],orders=[];
  try{
-  const [courseResult,offerResult]=await Promise.all([
-   sb.from('courses').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100),
-   sb.from('offerings').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100)
-  ]);
+  const courseResult=await sb.from('courses').select('*').eq('teacher_id',current.id).order('created_at',{ascending:false}).limit(100);
   if(courseResult.error)throw courseResult.error;
-  if(offerResult.error)throw offerResult.error;
   courses=Array.isArray(courseResult.data)?courseResult.data:[];
-  offers=Array.isArray(offerResult.data)?offerResult.data:[];
- }catch(error){root.innerHTML='<div class="notice dangerNote">Impossible de charger votre espace. '+esc(error.message)+'</div>';return;}
- const ids=courses.map(c=>c.id);let enrs=[];
+ }catch(error){root.innerHTML='<div class="notice dangerNote">Impossible de charger votre espace formation. '+esc(error.message)+'</div>';return;}
+ const ids=courses.map(c=>c.id);
  if(ids.length){const r=await sb.from('enrollments').select('*,profiles(full_name,phone)').in('course_id',ids).order('created_at',{ascending:false}).limit(200);if(r.error){root.innerHTML='<div class="notice dangerNote">Erreur de chargement des inscriptions.</div>';return;}enrs=r.data||[];}
- const offerIds=offers.map(o=>o.id);let orders=[];
- if(offerIds.length){const r=await sb.from('orders').select('*').in('offering_id',offerIds).order('created_at',{ascending:false}).limit(200);if(r.error){root.innerHTML='<div class="notice dangerNote">Erreur de chargement des commandes.</div>';return;}orders=r.data||[];}
- const isTrainer=profile.role==='Formateur';
- if(profile.role==='Vendeur'){window.teacherData={courses,offers,enrs,orders};renderSellerWorkspace(root);return;}
- root.innerHTML='<div class="proWorkspace"><header class="proWelcome"><div><span class="proEyebrow">ESPACE FORMATION</span><h1>Bonjour '+esc(profile.full_name||'')+'</h1><p>Gérez vos formations, vos apprenants et vos attestations.</p></div><div class="actions"><button class="btn light" onclick="showPage(\'marketAdmin\')">Gérer mon Espace Market ↗</button><button class="btn light" onclick="showTeacherTab(\'portfolio\')">Voir ma vitrine ↗</button></div></header><nav class="proNav" aria-label="Navigation espace formateur"><button class="proNavItem active" data-tab="overview" onclick="showTeacherTab(\'overview\')"><span class="proNavIcon">⌂</span><span class="proNavText">Accueil</span></button><button class="proNavItem" data-tab="formations" onclick="showTeacherTab(\'formations\')"><span class="proNavIcon">▤</span><span class="proNavText">Formations</span></button><button class="proNavItem" data-tab="apprenants" onclick="showTeacherTab(\'apprenants\')"><span class="proNavIcon">♙</span><span class="proNavText">Apprenants</span></button><button class="proNavItem" data-tab="deliberations" onclick="showTeacherTab(\'deliberations\')"><span class="proNavIcon">▣</span><span class="proNavText">Attestations</span></button><button class="proNavItem" data-tab="portfolio" onclick="showTeacherTab(\'portfolio\')"><span class="proNavIcon">◎</span><span class="proNavText">Profil</span></button></nav><main class="proContent"><div id="teacherTabContent"></div></main></div>';
- window.teacherData={courses,offers,enrs,orders};
+ root.innerHTML='<div class="proWorkspace"><header class="proWelcome"><div><span class="proEyebrow">ESPACE FORMATION</span><h1>Bonjour '+esc(profile.full_name||'')+'</h1><p>Gérez vos formations, vos apprenants et vos attestations.</p></div><div class="actions"><button class="btn light" onclick="showTeacherTab(\'portfolio\')">Voir ma vitrine ↗</button></div></header><nav class="proNav" aria-label="Navigation espace formateur"><button class="proNavItem active" data-tab="overview" onclick="showTeacherTab(\'overview\')"><span class="proNavIcon">⌂</span><span class="proNavText">Accueil</span></button><button class="proNavItem" data-tab="formations" onclick="showTeacherTab(\'formations\')"><span class="proNavIcon">▤</span><span class="proNavText">Formations</span></button><button class="proNavItem" data-tab="apprenants" onclick="showTeacherTab(\'apprenants\')"><span class="proNavIcon">♙</span><span class="proNavText">Apprenants</span></button><button class="proNavItem" data-tab="deliberations" onclick="showTeacherTab(\'deliberations\')"><span class="proNavIcon">▣</span><span class="proNavText">Attestations</span></button><button class="proNavItem" data-tab="portfolio" onclick="showTeacherTab(\'portfolio\')"><span class="proNavIcon">◎</span><span class="proNavText">Profil</span></button></nav><main class="proContent"><div id="teacherTabContent"></div></main></div>';
+ window.teacherData={courses,offers:[],enrs,orders:[]};
  showTeacherTab('overview');
 }
 function renderSellerWorkspace(root){
  const d=window.teacherData||{offers:[],orders:[]};
  const products=d.offers.filter(x=>x.kind==='Article');
- root.innerHTML='<div class="shopifyAdmin"><aside class="shopifySidebar"><a class="shopifyAdminBrand" href="#" onclick="event.preventDefault();showPage(\'dashboard\')"><span class="shopifyBrandMark">F</span><span>FormaKect<small>ESPACE VENDEUR</small></span></a><div class="shopifyStoreIdentity"><span class="shopifyStoreAvatar">'+esc((profile.full_name||'V').slice(0,1).toUpperCase())+'</span><span><b>'+esc(profile.full_name||'Ma boutique')+'</b><small>Ma boutique</small></span></div><nav class="shopifySideNav"><button class="active" data-tab="overview" onclick="showTeacherTab(\'overview\')"><span>⌂</span> Vue d’ensemble</button><button data-tab="articles" onclick="showTeacherTab(\'articles\')"><span>▣</span> Produits <i>'+d.offers.filter(x=>x.kind==='Article').length+'</i></button><button data-tab="commandes" onclick="showTeacherTab(\'commandes\')"><span>▤</span> Commandes <i>'+d.orders.length+'</i></button><button data-tab="portfolio" onclick="showTeacherTab(\'portfolio\')"><span>◎</span> Boutique et profil</button></nav><div class="shopifySidebarBottom"><button onclick="showPage(\'market\')">↗ Explorer le Market</button></div></aside><section class="shopifyAdminMain"><header class="shopifyAdminTop"><div><span class="shopifyAdminKicker">ESPACE COMMERCIAL</span><h1>Bonjour '+esc(profile.full_name||'')+'</h1></div><button class="btn green" onclick="showTeacherTab(\'articles\')">＋ Ajouter une publication</button></header><div class="shopifyAdminContent"><div id="teacherTabContent"></div></div></section></div>';
+ root.innerHTML='<div class="shopifyAdmin"><aside class="shopifySidebar"><a class="shopifyAdminBrand" href="#" onclick="event.preventDefault();showPage(\'dashboard\')"><span class="shopifyBrandMark">'+(IS_MARKET_SITE?'B':'F')+'</span><span>'+SITE_BRAND+'<small>ESPACE VENDEUR</small></span></a><div class="shopifyStoreIdentity"><span class="shopifyStoreAvatar">'+esc((profile.full_name||'V').slice(0,1).toUpperCase())+'</span><span><b>'+esc(profile.full_name||'Ma boutique')+'</b><small>Ma boutique</small></span></div><nav class="shopifySideNav"><button class="active" data-tab="overview" onclick="showTeacherTab(\'overview\')"><span>⌂</span> Vue d’ensemble</button><button data-tab="articles" onclick="showTeacherTab(\'articles\')"><span>▣</span> Produits <i>'+d.offers.filter(x=>x.kind==='Article').length+'</i></button><button data-tab="commandes" onclick="showTeacherTab(\'commandes\')"><span>▤</span> Commandes <i>'+d.orders.length+'</i></button><button data-tab="portfolio" onclick="showTeacherTab(\'portfolio\')"><span>◎</span> Boutique et profil</button></nav><div class="shopifySidebarBottom"><button onclick="showPage(\'market\')">↗ Voir la boutique</button><button onclick="logout()">Déconnexion</button></div></aside><section class="shopifyAdminMain"><header class="shopifyAdminTop"><div><span class="shopifyAdminKicker">ESPACE COMMERCIAL</span><h1>Bonjour '+esc(profile.full_name||'')+'</h1></div><button class="btn green" onclick="showTeacherTab(\'articles\')">＋ Ajouter une publication</button></header><div class="shopifyAdminContent"><div id="teacherTabContent"></div></div></section></div>';
  showTeacherTab('overview');
 }
 async function renderMarketAdmin(){
@@ -508,9 +541,12 @@ async function copyPublicLink(kind,slug){
  }
 }
 function openPublicDetail(kind,slug){
+ if((IS_MARKET_SITE&&kind==='formation')||(!IS_MARKET_SITE&&kind==='produit')){
+  location.href=(kind==='produit'?BENISHOP_URL:FORMAKECT_URL)+'/'+kind+'/'+encodeURIComponent(decodeURIComponent(slug));return false;
+ }
  const safeSlug=decodeURIComponent(slug);
  history.pushState({},'', '/'+kind+'/'+encodeURIComponent(safeSlug));
- renderPublicDetail().catch(error=>{console.error('FormaKect: fiche publique',error);showPageError(document.getElementById('publicDetailRoot'),error.message);});
+ renderPublicDetail().catch(error=>{console.error(SITE_BRAND+': fiche publique',error);showPageError(document.getElementById('publicDetailRoot'),error.message);});
  return false;
 }
 window.addEventListener('popstate',()=>{renderPublicDetail().catch(error=>console.error('FormaKect: navigation publique',error));});
@@ -524,6 +560,11 @@ async function renderPublicDetail(){
  const teacherSlug=params.get('formateur')||(pathKind==='formateur'?pathSlug:null);
  if(!productSlug&&!courseSlug&&!teacherSlug)return false;
  const kind=teacherSlug?'formateur':productSlug?'produit':'formation',slug=teacherSlug||productSlug||courseSlug,home=document.getElementById('homePage');
+ if((IS_MARKET_SITE&&kind!=='produit')||(!IS_MARKET_SITE&&kind==='produit')){
+  location.replace((kind==='produit'?BENISHOP_URL:FORMAKECT_URL)+'/'+kind+'/'+encodeURIComponent(slug));return true;
+ }
+ document.getElementById('marketPage')?.classList.add('hidden');
+ home?.classList.remove('hidden');
  document.getElementById('publicChooser')?.classList.add('hidden');
  document.getElementById('publicFormationSpace')?.classList.add('hidden');
  let root=document.getElementById('publicDetailRoot');
@@ -767,6 +808,11 @@ sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!curr
   syncNav();
  }
  if(confirmationHandled){syncNav();await showPage('login');return;}
- try{if(await renderPublicDetail())return;if(current&&!profileLoadFailed)await showPage('dashboard');else await showPage('home');}
+ try{
+  if(await renderPublicDetail())return;
+  if(current&&!profileLoadFailed)await showPage('dashboard');
+  else if(IS_MARKET_SITE&&new URLSearchParams(location.search).get('account')==='1')await showPage('login');
+  else await showPage('home');
+ }
  catch(error){console.error('FormaKect: erreur pendant le chargement de la page',error);const home=document.getElementById('homePage');home?.classList.remove('hidden');showPageError(home,'Le chargement a rencontré une erreur temporaire. '+(error?.message||'Vérifiez votre connexion puis réessayez.'));}
 })();
