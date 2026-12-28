@@ -1,7 +1,7 @@
 const APP_SITE = location.hostname.toLowerCase().includes('benishop') ? 'market' : 'formation';
 const IS_MARKET_SITE = APP_SITE === 'market';
 const SITE_BRAND = IS_MARKET_SITE ? 'BeniShop' : 'FormaKect';
-const BENISHOP_URL = 'https://benishop.vercel.app';
+const BENISHOP_URL = 'https://benishop-nobimeaime-5086.vercel.app';
 const FORMAKECT_URL = 'https://formakect.vercel.app';
 document.documentElement.dataset.site = APP_SITE;
 document.title = IS_MARKET_SITE ? 'BeniShop — Boutiques et produits' : 'FormaKect — Formations en présentiel';
