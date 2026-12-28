@@ -365,7 +365,7 @@ async function showTeacherTab(tab){
  const root=document.getElementById('teacherTabContent');if(!root)return;
  const d=window.teacherData||{courses:[],offers:[],enrs:[]};
  if(tab==='overview'){
-  if(profile.role==='Formateur'){
+  if(profile.role==='Formateur'&&!IS_MARKET_SITE){
    const pending=d.enrs.filter(x=>x.status==='À vérifier').length;
    root.innerHTML='<div class="proSectionHead"><div><span class="proEyebrow">ESPACE FORMATION</span><h2>Votre activité pédagogique</h2><p class="muted">Suivez vos formations, les inscriptions et les attestations de vos apprenants.</p></div></div><div class="proMetricGrid"><article class="proMetric"><span>Formations publiées</span><strong>'+d.courses.length+'</strong><button onclick="showTeacherTab(\'formations\')">Gérer les formations →</button></article><article class="proMetric proMetricAccent"><span>Inscriptions à traiter</span><strong>'+pending+'</strong><button onclick="showTeacherTab(\'apprenants\')">Voir les apprenants →</button></article></div><div class="proQuickActions"><div><span class="proEyebrow">ACTIONS RAPIDES</span><h3>Votre espace pédagogique</h3></div><button class="btn green" onclick="showTeacherTab(\'formations\')">＋ Nouvelle formation</button><button class="btn light" onclick="showTeacherTab(\'deliberations\')">Attestations</button><button class="btn light" onclick="showPage(\'marketAdmin\')">Ouvrir Espace Market</button></div>';
   }else{
