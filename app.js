@@ -378,13 +378,18 @@ async function showTeacherTab(tab){
  const {data:p,error:profileError}=await sb.from('teacher_public_profiles').select('*').eq('teacher_id',current.id).maybeSingle();
  if(profileError){root.innerHTML='<div class="notice dangerNote">Impossible de charger votre profil public : '+esc(profileError.message)+'</div>';return;}
  const slug=p?.public_slug||makeSlug(profile.full_name)+'-'+current.id.slice(0,6);
- const publicUrl=publicLink('formateur',slug);
- const listedCourses=(d.courses||[]).filter(x=>x.status==='Publié');
- const listedProducts=(d.offers||[]).filter(x=>x.kind==='Article'&&x.status==='Publié');
+ const publicKind=IS_MARKET_SITE?'boutique':'formateur';
+ const publicUrl=publicLink(publicKind,slug);
+ const listedCourses=IS_MARKET_SITE?[]:(d.courses||[]).filter(x=>x.status==='Publié');
+ const listedProducts=IS_MARKET_SITE?(d.offers||[]).filter(x=>x.kind==='Article'&&x.status==='Publié'):[];
  const avatar=p?.avatar_url?'<img class="profilePreviewAvatar" src="'+esc(p.avatar_url)+'" alt="Photo de profil">':'<div class="profilePreviewAvatar profilePreviewInitial">'+esc((p?.display_name||profile.full_name||'F').slice(0,1).toUpperCase())+'</div>';
  const profileForm='<form id="teacherProfileEditor" class="profileEditorForm" onsubmit="saveTeacherPortfolio(event)" hidden><div class="formGrid"><div class="field full"><label>Nom affiché</label><input id="tpName" value="'+esc(p?.display_name||profile.full_name)+'" required></div><div class="field"><label>Votre métier / spécialité</label><input id="tpProfession" value="'+esc(p?.profession||'')+'" placeholder="Ex. Graphiste, formateur en informatique"></div><div class="field"><label>Ville</label><input id="tpCity" value="'+esc(p?.city||'')+'" placeholder="Ex. Cotonou"></div><div class="field full"><label>Présentation / biographie</label><textarea id="tpBio" placeholder="Présentez votre expérience, vos compétences et vos réalisations">'+esc(p?.bio||'')+'</textarea></div><div class="field full"><label>Nom du centre ou de l’établissement (facultatif)</label><input id="tpOrganization" value="'+esc(p?.organization_name||'')+'" placeholder="Ex. Centre de formation professionnelle ..."></div><div class="field"><label>Qualité du signataire</label><select id="tpSignerTitle"><option '+((p?.signer_title||'Formateur')==='Formateur'?'selected':'')+'>Formateur</option><option '+(p?.signer_title==='Directeur'?'selected':'')+'>Directeur</option><option '+(p?.signer_title==='Directrice'?'selected':'')+'>Directrice</option><option '+(p?.signer_title==='Président'?'selected':'')+'>Président</option><option '+(p?.signer_title==='Présidente'?'selected':'')+'>Présidente</option><option '+(p?.signer_title==='Responsable pédagogique'?'selected':'')+'>Responsable pédagogique</option><option '+(p?.signer_title==='Coordonnateur'?'selected':'')+'>Coordonnateur</option><option '+(p?.signer_title==='Fondatrice'?'selected':'')+'>Fondatrice</option></select></div><div class="field full"><label>Signature numérique (PNG/JPG)</label><input id="tpSignatureFile" type="file" accept="image/png,image/jpeg"><input type="hidden" id="tpSignatureUrl" value="'+esc(p?.signature_url||'')+'"><p><button type="button" class="btn light small" onclick="generateTeacherSignature()">Générer une signature manuscrite avec mon nom</button></p><img id="tpSignaturePreview" src="'+esc(p?.signature_url||'')+'" style="max-width:240px;max-height:90px;object-fit:contain;'+(p?.signature_url?'':'display:none;')+'"></div><div class="field full"><label>Photo de profil (facultatif)</label><input id="tpAvatar" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="field full"><label>Adresse personnalisée</label><input value="'+esc(slug)+'" disabled><small class="muted">Elle sera utilisée dans votre lien public.</small></div></div><div class="profileEditorActions"><button type="submit" class="btn green">Enregistrer les modifications</button><button type="button" class="btn light" onclick="toggleTeacherProfileEditor(false)">Annuler</button></div></form>';
- const preview='<section class="teacherPublicPreview"><div class="teacherPreviewTop"><div class="teacherPreviewIdentity">'+avatar+'<div><span class="proEyebrow">PROFIL PUBLIC</span><h2>'+esc(p?.display_name||profile.full_name||'Votre nom')+'</h2><p>'+esc([p?.profession,p?.organization_name].filter(Boolean).join(' · ')||'Votre activité professionnelle')+'</p><small>'+esc(p?.city||'Ville non renseignée')+'</small></div></div><button type="button" class="profileEditIcon" onclick="toggleTeacherProfileEditor(true)" aria-label="Modifier mon profil" title="Modifier mon profil">✎</button></div><p class="teacherPreviewBio">'+esc(p?.bio||'Ajoutez une présentation pour permettre aux visiteurs de découvrir votre parcours, vos compétences et votre activité.')+'</p><div class="teacherPreviewStats"><span><b>'+listedCourses.length+'</b> formation(s)</span><span><b>'+listedProducts.length+'</b> produit(s)</span></div><div class="teacherPreviewSections"><h3>Formations proposées</h3>'+(listedCourses.length?listedCourses.slice(0,3).map(c=>'<div class="teacherPreviewItem">'+esc(c.title)+'</div>').join(''):'<p class="muted">Aucune formation publiée pour le moment.</p>')+'<h3>Produits et services</h3>'+(listedProducts.length?listedProducts.slice(0,3).map(x=>'<div class="teacherPreviewItem">'+esc(x.title)+'</div>').join(''):'<p class="muted">Aucun produit publié pour le moment.</p>')+'</div><div class="teacherPreviewActions"><a class="btn green" href="'+esc(publicUrl)+'" target="_blank" rel="noopener">Voir mon profil public ↗</a><button type="button" class="btn light" onclick="copyPublicLink(\'formateur\',\''+esc(slug)+'\')">Copier le lien public</button></div></section>';
- root.innerHTML='<div class="dashHead"><div><h2>Mon profil public</h2><p class="muted">Voici comment votre profil est présenté aux visiteurs.</p></div></div><div class="teacherProfileArea">'+preview+profileForm+'</div>';
+ const previewItems=IS_MARKET_SITE?listedProducts:listedCourses;
+ const previewTitle=IS_MARKET_SITE?'Produits de la boutique':'Formations proposées';
+ const previewEmpty=IS_MARKET_SITE?'Aucun produit publié pour le moment.':'Aucune formation publiée pour le moment.';
+ const previewStats=IS_MARKET_SITE?'<span><b>'+listedProducts.length+'</b> produit(s)</span>':'<span><b>'+listedCourses.length+'</b> formation(s)</span>';
+ const preview='<section class="teacherPublicPreview"><div class="teacherPreviewTop"><div class="teacherPreviewIdentity">'+avatar+'<div><span class="proEyebrow">'+(IS_MARKET_SITE?'BOUTIQUE PUBLIQUE':'PROFIL PUBLIC')+'</span><h2>'+esc(p?.display_name||profile.full_name||'Votre nom')+'</h2><p>'+esc([p?.profession,p?.organization_name].filter(Boolean).join(' · ')||'Votre activité professionnelle')+'</p><small>'+esc(p?.city||'Ville non renseignée')+'</small></div></div><button type="button" class="profileEditIcon" onclick="toggleTeacherProfileEditor(true)" aria-label="Modifier mon profil" title="Modifier mon profil">✎</button></div><p class="teacherPreviewBio">'+esc(p?.bio||'Ajoutez une présentation pour permettre aux visiteurs de découvrir votre activité.')+'</p><div class="teacherPreviewStats">'+previewStats+'</div><div class="teacherPreviewSections"><h3>'+previewTitle+'</h3>'+(previewItems.length?previewItems.slice(0,3).map(x=>'<div class="teacherPreviewItem">'+esc(x.title)+'</div>').join(''):'<p class="muted">'+previewEmpty+'</p>')+'</div><div class="teacherPreviewActions"><a class="btn green" href="'+esc(publicUrl)+'" target="_blank" rel="noopener">'+(IS_MARKET_SITE?'Voir ma boutique publique ↗':'Voir mon profil public ↗')+'</a><button type="button" class="btn light" onclick="copyPublicLink(\''+publicKind+'\',\''+esc(slug)+'\')">Copier le lien public</button></div></section>';
+ root.innerHTML='<div class="dashHead"><div><h2>'+(IS_MARKET_SITE?'Ma boutique publique':'Mon profil public')+'</h2><p class="muted">'+(IS_MARKET_SITE?'Voici la présentation publique de votre boutique.':'Voici comment votre profil de formateur est présenté aux visiteurs.')+'</p></div></div><div class="teacherProfileArea">'+preview+profileForm+'</div>';
  return;
  }
  if(tab==='articles'){
@@ -528,7 +533,7 @@ async function uploadMedia(file){
  if(error){notice('Envoi de la photo impossible : '+error.message);return null;}
  return sb.storage.from('formalink-media').getPublicUrl(path).data.publicUrl;
 }
-function publicLink(kind,slug){return window.location.origin+'/'+(kind==='produit'?'produit/':kind==='formateur'?'formateur/':'formation/')+encodeURIComponent(slug);}
+function publicLink(kind,slug){return window.location.origin+'/'+(kind==='produit'?'produit/':kind==='boutique'?'boutique/':kind==='formateur'?'formateur/':'formation/')+encodeURIComponent(slug);}
 async function copyPublicLink(kind,slug){
  const url=publicLink(kind,slug);
  try{
@@ -541,8 +546,8 @@ async function copyPublicLink(kind,slug){
  }
 }
 function openPublicDetail(kind,slug){
- if((IS_MARKET_SITE&&kind==='formation')||(!IS_MARKET_SITE&&kind==='produit')){
-  location.href=(kind==='produit'?BENISHOP_URL:FORMAKECT_URL)+'/'+kind+'/'+encodeURIComponent(decodeURIComponent(slug));return false;
+ if((IS_MARKET_SITE&&(kind==='formation'||kind==='formateur'))||(!IS_MARKET_SITE&&(kind==='produit'||kind==='boutique'))){
+  location.href=((kind==='produit'||kind==='boutique')?BENISHOP_URL:FORMAKECT_URL)+'/'+kind+'/'+encodeURIComponent(decodeURIComponent(slug));return false;
  }
  const safeSlug=decodeURIComponent(slug);
  history.pushState({},'', '/'+kind+'/'+encodeURIComponent(safeSlug));
@@ -558,10 +563,11 @@ async function renderPublicDetail(){
  const productSlug=params.get('produit')||(pathKind==='produit'?pathSlug:null);
  const courseSlug=params.get('formation')||(pathKind==='formation'?pathSlug:null);
  const teacherSlug=params.get('formateur')||(pathKind==='formateur'?pathSlug:null);
- if(!productSlug&&!courseSlug&&!teacherSlug)return false;
- const kind=teacherSlug?'formateur':productSlug?'produit':'formation',slug=teacherSlug||productSlug||courseSlug,home=document.getElementById('homePage');
- if((IS_MARKET_SITE&&kind!=='produit')||(!IS_MARKET_SITE&&kind==='produit')){
-  location.replace((kind==='produit'?BENISHOP_URL:FORMAKECT_URL)+'/'+kind+'/'+encodeURIComponent(slug));return true;
+ const boutiqueSlug=params.get('boutique')||(pathKind==='boutique'?pathSlug:null);
+ if(!productSlug&&!courseSlug&&!teacherSlug&&!boutiqueSlug)return false;
+ const kind=teacherSlug?'formateur':boutiqueSlug?'boutique':productSlug?'produit':'formation',slug=teacherSlug||boutiqueSlug||productSlug||courseSlug,home=document.getElementById('homePage');
+ if((IS_MARKET_SITE&&!['produit','boutique'].includes(kind))||(!IS_MARKET_SITE&&!['formation','formateur'].includes(kind))){
+  location.replace(((kind==='produit'||kind==='boutique')?BENISHOP_URL:FORMAKECT_URL)+'/'+kind+'/'+encodeURIComponent(slug));return true;
  }
  document.getElementById('marketPage')?.classList.add('hidden');
  home?.classList.remove('hidden');
@@ -571,23 +577,30 @@ async function renderPublicDetail(){
  if(!root){root=document.createElement('div');root.id='publicDetailRoot';home.appendChild(root);}
  root.classList.remove('hidden');
  root.innerHTML='<section class="section wrap"><div class="empty">Chargement de la fiche…</div></section>';
- if(kind==='formateur'){
+ if(kind==='formateur'||kind==='boutique'){
+  const isBoutique=kind==='boutique';
   const {data:p,error}=await sb.from('teacher_public_profiles').select('*').eq('public_slug',slug).single();
-  if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">Ce portfolio est introuvable.</div><a href="/">Retour à FormaKect</a></section>';return true;}
+  if(error||!p){root.innerHTML='<section class="section wrap"><div class="empty">'+(isBoutique?'Cette boutique':'Ce profil formateur')+' est introuvable.</div><a href="/">Retour à '+(isBoutique?'BeniShop':'FormaKect')+'</a></section>';return true;}
   let portfolioOffers=[],portfolioCourses=[];
   try{
-   const [offerResult,courseResult]=await Promise.all([
-    sb.from('offerings').select('*').eq('teacher_id',p.teacher_id).eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}).limit(50),
-    sb.from('courses').select('*').eq('teacher_id',p.teacher_id).eq('status','Publié').order('created_at',{ascending:false}).limit(50)
-   ]);
-   if(offerResult.error)throw offerResult.error;
-   if(courseResult.error)throw courseResult.error;
-   portfolioOffers=Array.isArray(offerResult.data)?offerResult.data:[];
-   portfolioCourses=Array.isArray(courseResult.data)?courseResult.data:[];
-  }catch(error){root.innerHTML='<section class="section wrap"><div class="empty">Impossible de charger ce portfolio : '+esc(error.message)+'</div></section>';return true;}
-  const cards=portfolioOffers.map(x=>'<article class="card">'+(x.image_url?'<a class="cardImageLink" href="/produit/'+encodeURIComponent(x.slug)+'" aria-label="Ouvrir la fiche '+esc(x.title)+'"><img src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px;display:block"></a>':'')+'<span class="tag">'+esc(x.kind)+'</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/produit/'+encodeURIComponent(x.slug)+'">Voir et commander</a></article>').join('');
+   if(isBoutique){
+    const r=await sb.from('offerings').select('*').eq('teacher_id',p.teacher_id).eq('kind','Article').eq('status','Publié').order('created_at',{ascending:false}).limit(100);
+    if(r.error)throw r.error;
+    portfolioOffers=Array.isArray(r.data)?r.data:[];
+   }else{
+    const r=await sb.from('courses').select('*').eq('teacher_id',p.teacher_id).eq('status','Publié').order('created_at',{ascending:false}).limit(100);
+    if(r.error)throw r.error;
+    portfolioCourses=Array.isArray(r.data)?r.data:[];
+   }
+  }catch(error){root.innerHTML='<section class="section wrap"><div class="empty">Impossible de charger cette page : '+esc(error.message)+'</div></section>';return true;}
+  const cards=portfolioOffers.map(x=>'<article class="card">'+(x.image_url?'<a class="cardImageLink" href="/produit/'+encodeURIComponent(x.slug)+'" aria-label="Ouvrir la fiche '+esc(x.title)+'"><img src="'+esc(x.image_url)+'" alt="'+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px;display:block"></a>':'')+'<span class="tag">Produit</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/produit/'+encodeURIComponent(x.slug)+'">Voir et commander</a></article>').join('');
   const courses=portfolioCourses.map(x=>'<article class="card">'+(x.poster_url?'<a class="cardImageLink" href="/formation/'+encodeURIComponent(x.slug)+'" aria-label="Ouvrir la fiche formation '+esc(x.title)+'"><img src="'+esc(x.poster_url)+'" alt="Affiche de '+esc(x.title)+'" style="width:100%;height:190px;object-fit:cover;border-radius:12px;display:block"></a>':'')+'<span class="tag">Formation</span><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||'')+'</p><div class="price">'+money(x.price)+'</div><a class="btn green" href="/formation/'+encodeURIComponent(x.slug)+'">Voir et s’inscrire</a></article>').join('');
-  root.innerHTML='<section class="section wrap"><div class="panel" style="text-align:center;padding:30px">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" style="width:120px;height:120px;object-fit:cover;border-radius:50%;margin:auto">':'')+'<h1>'+esc(p.display_name)+'</h1><p class="tag">'+esc(p.profession||'Professionnel')+(p.city?' · '+esc(p.city):'')+'</p><p style="max-width:720px;margin:12px auto">'+esc(p.bio||'Découvrez mes réalisations, produits et formations.')+'</p><button class="btn light" onclick="copyPublicLink(\'formateur\',\''+esc(p.public_slug)+'\')">Partager ce portfolio</button></div><h2 style="margin-top:28px">Mes produits</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">'+(cards||'<div class="empty">Aucun produit publié.</div>')+'</div><h2 style="margin-top:28px">Mes formations</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">'+(courses||'<div class="empty">Aucune formation publiée.</div>')+'</div><p style="text-align:center;margin-top:28px"><a href="/">Découvrir FormaKect</a></p></section>';
+  const catalogTitle=isBoutique?'Produits de la boutique':'Formations proposées';
+  const catalogItems=isBoutique?cards:courses;
+  const emptyText=isBoutique?'Aucun produit publié pour le moment.':'Aucune formation publiée pour le moment.';
+  const pageTitle=isBoutique?(p.display_name||'Boutique'):p.display_name;
+  const shareLabel=isBoutique?'Partager cette boutique':'Partager ce profil';
+  root.innerHTML='<section class="section wrap"><div class="panel" style="text-align:center;padding:30px">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" style="width:120px;height:120px;object-fit:cover;border-radius:50%;margin:auto">':'')+'<h1>'+esc(pageTitle)+'</h1><p class="tag">'+esc(p.profession||(isBoutique?'Boutique indépendante':'Formateur'))+(p.city?' · '+esc(p.city):'')+'</p><p style="max-width:720px;margin:12px auto">'+esc(p.bio||(isBoutique?'Découvrez les produits de cette boutique.':'Découvrez les formations proposées.'))+'</p><button class="btn light" onclick="copyPublicLink(\''+kind+'\',\''+esc(p.public_slug)+'\')">'+shareLabel+'</button></div><h2 style="margin-top:28px">'+catalogTitle+'</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">'+(catalogItems||'<div class="empty">'+emptyText+'</div>')+'</div><p style="text-align:center;margin-top:28px"><a href="/">'+(isBoutique?'Découvrir BeniShop':'Découvrir FormaKect')+'</a></p></section>';
   return true;
  }
  if(kind==='produit'){
