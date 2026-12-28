@@ -69,7 +69,7 @@ async function loadProfile(){
   if(error)throw error;
   if(!data){const repaired=await sb.rpc('repair_my_profile');if(repaired.error)throw new Error('Votre compte existe mais son profil est incomplet : '+repaired.error.message);if(!repaired.data)throw new Error('Profil introuvable. Réessayez la création du compte.');profile=Array.isArray(repaired.data)?repaired.data[0]:repaired.data;}
   else profile=data;
-  if(profile.role==='Apprenant'){
+  if(profile.role==='Apprenant'&&!IS_MARKET_SITE){
    const claim=await sb.from('enrollments').update({learner_id:current.id}).is('learner_id',null).ilike('guest_email',current.email);
    if(claim.error)console.warn('Rattachement des inscriptions :',claim.error.message);
   }
@@ -803,6 +803,11 @@ sb.auth.onAuthStateChange((event,session)=>{current=session?.user||null;if(!curr
   syncNav();
  }
  if(confirmationHandled){syncNav();await showPage('login');return;}
- try{if(await renderPublicDetail())return;if(current&&!profileLoadFailed)await showPage('dashboard');else await showPage('home');}
+ try{
+  if(await renderPublicDetail())return;
+  if(current&&!profileLoadFailed)await showPage('dashboard');
+  else if(IS_MARKET_SITE&&new URLSearchParams(location.search).get('account')==='1')await showPage('login');
+  else await showPage('home');
+ }
  catch(error){console.error('FormaKect: erreur pendant le chargement de la page',error);const home=document.getElementById('homePage');home?.classList.remove('hidden');showPageError(home,'Le chargement a rencontré une erreur temporaire. '+(error?.message||'Vérifiez votre connexion puis réessayez.'));}
 })();
