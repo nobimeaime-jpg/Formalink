@@ -11,6 +11,10 @@
     {
       "source": "/formateur/:slug",
       "destination": "/api/share?kind=formateur&slug=:slug"
+    },
+    {
+      "source": "/boutique/:slug",
+      "destination": "/api/share?kind=boutique&slug=:slug"
     }
   ],
   "headers": [
