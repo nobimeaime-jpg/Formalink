@@ -1,12 +1,12 @@
 export default async function handler(req, res) {
   const host=String(req.headers.host||"").toLowerCase();
   const isMarket=host.includes("benishop");
-  const siteBase=isMarket?"https://benishop.vercel.app":"https://formakect.vercel.app";
+  const siteBase=isMarket?"https://benishop-nobimeaime-5086.vercel.app":"https://formakect.vercel.app";
   const kind = ["formation","formateur"].includes(req.query.kind) ? req.query.kind : "produit";
   const slug = String(req.query.slug || "").slice(0, 120);
   if (!slug) return res.status(400).send("Lien invalide");
   if(isMarket&&kind!=="produit")return res.redirect(302,"https://formakect.vercel.app/"+kind+"/"+encodeURIComponent(slug));
-  if(!isMarket&&kind==="produit")return res.redirect(302,"https://benishop.vercel.app/produit/"+encodeURIComponent(slug));
+  if(!isMarket&&kind==="produit")return res.redirect(302,"https://benishop-nobimeaime-5086.vercel.app/produit/"+encodeURIComponent(slug));
   const base = "https://gdhhjphajerrqpscuitl.supabase.co";
   const key = "sb_publishable_ok37McAieop-ePCNGlkIeA_5QFl8lab";
   let table, filter, fields, titleField, descriptionField, imageField, destinationKey;
